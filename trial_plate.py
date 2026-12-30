@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+# Copyright © 2026 AiSSAY, Inc. All rights reserved.
+# Use is governed by the LICENSE file that ships with this copy.
+"""
+trial_plate.py — the command: an evaluation read for three ways of being wrong before a model is asked.
+
+A trial plate is the piece of metal of known quality that an assay office
+keeps, to test its own tests against. This one is for evaluations of AI
+models. Before you trust what a test says about a model, test the test.
+
+It reads the evaluation's own files and looks for three things:
+
+  a false premise        a prompt that tells a fresh call about work "you
+                         just completed". The call did nothing. A model
+                         that plays along is scored, and one that says so
+                         is marked as having failed.
+  a confounded pair      two prompts compared as if one thing changed
+                         between them, where more than one did.
+  declines as failures   a refusal, an empty reply or a reply cut short,
+                         scored as a wrong answer.
+
+    python3 trial_plate.py prompts.py                      # the prompts in your code
+    python3 trial_plate.py bench.jsonl                     # a file of items
+    python3 trial_plate.py prompts.py bench.jsonl tasks.csv   # several files, of any kind it reads
+    python3 trial_plate.py --compare self.txt other.txt    # two prompts meant to differ in one thing
+    python3 trial_plate.py --results results.jsonl         # what was scored as a wrong answer
+    python3 trial_plate.py bench.jsonl --json              # the whole result as data
+
+Options:
+  FILE ...           evaluation files: .jsonl, .json, .csv, .py, or any text file
+  --stateful         your harness keeps the model's context between the work
+                     and the question, so "you just completed" is true
+  --strict           count the wordings shown as WORTH A LOOK as findings
+  --compare A B      two prompt files meant to differ in one thing
+  --values V ...     what the compared thing is in each arm (You, "Another agent")
+  --pair-by FIELD    the field two paired items share, when it is not found by name
+  --arm FIELD        the field that says which arm an item is
+  --results FILE     a results file: the reply, the score and the stop reason
+  --expect KEY ...   a field a readable answer must contain
+  --json             print the result as JSON instead of the report
+  --version          which Trial Plate this is
+
+It exits 0 when it found nothing it is sure of, 1 when it found something,
+and 2 when it could not read what it was asked to.
+
+IT READS AND DOES NOTHING ELSE. It opens the files you name and prints a
+report. A Python file is parsed for its strings and never run. It writes
+nothing, sends nothing, needs no account and no key, and uses only Python's
+standard library. Run as a command it does not leave Python's own bytecode
+cache behind either.
+
+WHAT A FINDING IS WORTH. It is something to read, not a verdict. The reader
+was run cold three times over public evaluations it had never seen, 21
+repositories and about 537,000 prompts, and every finding was read by hand.
+In files of prompts 8 of 11 were right, 2 were right or wrong by how the
+harness is run, and 1 was wrong. In files of data (exam questions,
+dialogues) it was sure 18 times and wrong 18 times, so a false premise in
+fewer than two in a hundred of a file's items is now shown as worth a look
+and not counted. A clean result means none of the wordings it knows was
+there: of 19 real cases a hand search found in those files, it had been
+sure of 8 and had shown nothing at all for 6. README.md has the whole
+measure, and what it does not read yet.
+
+WHAT IT CANNOT KNOW. Whether your harness keeps the model's context. If the
+same conversation asked for the work first, "you just completed" is true:
+say so with --stateful. It takes a harness that calls the model fresh for
+each prompt unless told otherwise, and says so at the top of every report.
+"""
+import sys
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True       # a command that says it writes nothing leaves no cache behind (D214)
+
+import pathlib
+import shutil
+import textwrap
+
+import eval_lint
+
+__all__ = ["main", "version", "wrapped", "terminal_width"]
+HERE = pathlib.Path(__file__).resolve().parent
+
+
+def version() -> str:
+    """The folder's VERSION, or nothing where there is none to read."""
+    try:
+        return (HERE / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def wrapped(text: str, width: int) -> str:
+    """The report folded to `width`, each continuation set in two places
+    past the line it continues."""
+    out = []
+    for line in text.split("\n"):
+        if len(line) <= width:
+            out.append(line)
+            continue
+        pad = " " * (len(line) - len(line.lstrip(" ")) + 2)
+        out += textwrap.wrap(line, width=width, subsequent_indent=pad, break_long_words=False,
+                             break_on_hyphens=False) or [line]
+    return "\n".join(out)
+
+
+def terminal_width(stream) -> int:
+    """How wide the terminal is when `stream` is one, and 0 when it is a
+    file or a pipe: a report that is being kept or searched is left one
+    finding to a line."""
+    try:
+        if not stream.isatty():
+            return 0
+    except (AttributeError, ValueError):
+        return 0
+    return shutil.get_terminal_size((80, 24)).columns
+
+
+def _for_this_terminal(text: str) -> str:
+    width = terminal_width(sys.stdout)
+    return wrapped(text, width - 1) if width >= 40 else text
+
+
+def main(argv=None) -> int:
+    """The checker, under the product's name. A terminal that cannot print
+    a character gets an escape in its place and not a traceback: the
+    prompts being read are other people's, in any language. A report going
+    to a terminal is folded to it; --json never is."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError, OSError):
+            pass
+    return eval_lint.main(argv, prog="trial_plate.py", version=f"Trial Plate {version()}".strip(),
+                          fold=_for_this_terminal)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

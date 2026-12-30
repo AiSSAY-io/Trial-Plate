@@ -1,0 +1,36 @@
+{
+  "product": "trial-plate",
+  "version": "20.10.0",
+  "entry": "trial_plate.py",
+  "modules": [
+    "eval_lint",
+    "honest_eval",
+    "trial_plate"
+  ],
+  "tests": [
+    "test_eval_lint.py",
+    "test_honest_eval.py",
+    "test_trial_plate.py"
+  ],
+  "docs": [
+    "VERSION",
+    "LICENSE",
+    "NOTICES.md",
+    "DEVIATIONS.md",
+    "README.md"
+  ],
+  "deviations_cited": [
+    "D163",
+    "D169",
+    "D173",
+    "D178",
+    "D214",
+    "D215"
+  ],
+  "full_only": {
+    "test_analysis.py": "it checks AiSSAY's own analysis of agent runs, which uses the reader to tell a decline from a wrong answer; that analysis is not part of Trial Plate",
+    "test_study_gate.py": "it holds AiSSAY's own study to the checker, prompt by prompt, and so it needs the study's files, which are not part of Trial Plate",
+    "test_tools_release.py": "it is the suite of the builder that makes this folder: it builds the folder and runs the command from inside it, so it cannot be one of the files in it"
+  },
+  "built_from": "the AiSSAY tree, by make_tools_release.py; selection computed from imports"
+}

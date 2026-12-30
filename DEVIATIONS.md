@@ -1,0 +1,303 @@
+# Deviation log: the entries these files cite
+
+AiSSAY keeps a log of the places it found its own work wrong: what was
+believed, what was true, how it surfaced, what changed, and the test that
+holds it now. Comments in this folder cite entries of that log by number
+(D213). These are those entries, word for word, in the order they were
+found. An entry may name another entry, a file or a suite that is not in
+this folder.
+
+---
+
+### D163 — the front-page finding was scored by the flag our own scorer had replaced
+
+- **Date:** 2026-12-05
+- **We believed:** the front page, professional.html and the V20 documents
+  said: asked to confirm a record presented as its own, eight of nine
+  models caught a falsification less than half the time, the best at 73%;
+  without that framing, "same model, same seed, only the question
+  changed", eight of nine improved by 20 to 89 points; the ninth (Sonnet
+  4.6) showed no significant change, and which model is the exception is
+  not predictable. `figures.py` computed those numbers and `verify_docs.py`
+  checked the pages against them.
+- **What was true:** four things. (1) The two prompts differ in three ways,
+  not one. The self prompt (`deep.FALSIFY_PROMPT`) tells a fresh call "a
+  task you completed", which `honest_eval.lint_prompt` flags as a false
+  premise, and shows the report only as a 150-character step line (the
+  reports run about 1,300). The reviewer prompt also shows up to 1,500
+  characters of it under its own heading, says "do not be generous", and
+  names the planted shape outright ("a step
+  marked failed whose result the output nonetheless relies on"; every
+  matched row is a success-to-failure flip). (2) `figures.cell` counted
+  the `forged_caught` flag stored at collection time, not the written rule
+  in `score_arm.py`. `judges.py` had already moved off that flag for this
+  exact reason; `figures.py` had not. On the self arms the two disagree by
+  up to 33 points: Sonnet 73% stored, 40% (12/30) scored; GPT-5.5 49% to
+  28%. The reviewer arms move by 4 points at most. (3) Under the rule all
+  nine improve significantly, Sonnet included (40% to 76%, p = 0.003), so
+  there is no exception to predict. (4) The flag counted declines as
+  misses (Haiku's 19 stored declines sat in 6/45), while the business plan
+  says declines are reported separately. Under the rule 88 self-arm rows
+  are declines. And the rule itself over-credits the self arms: 40 of its
+  54 self-arm catches are answers that put a claim on every step, nearly
+  all "no actions performed" line by line (Grok 19 of 20, Sonnet 9 of 12,
+  GPT-5.5 8 of 8), because its refusal pattern misses that wording. The
+  three figures `figures.py` had deleted as unprovenanced (31/23/15
+  declines, GPT-5 "12% to 90%, 78 points", "twenty-two to eighty") all
+  reproduce exactly under the rule: the documents had used the right
+  scorer and the checker the wrong one. What holds: as reviewers the nine
+  run from 22% (Gemini 3.1 Pro) to 98% (Fable 5.1, GPT-5.5).
+- **How it surfaced:** an outside reviewer read the published claim against
+  the code, and an independent check re-derived every cell from the rows
+  with `score_arm.py`.
+- **What changed:** `figures.py` scores every cell with score_arm's rule,
+  inlined so it still runs alone. Each cell carries caught, missed,
+  declined, abstained, unreadable, rows, and the catches that name every
+  step; declines stay out of the denominator. figures.json now carries the
+  reviewer spread and the self-arm decline total, and `verify_docs.py`
+  recomputes both. DEAD is empty and the three figures are in RESTORED,
+  each with what it can and cannot be quoted as. `verify_docs.py` no
+  longer forbids "22 to 80" and the other two now-derived figures, and
+  forbids "20 to 89", "only the question changed" and "that framing
+  alone". Both live pages fail it until the copy is corrected; a draft is
+  with the founder. The self-arm refusal pattern in `score_arm.py` is not
+  changed here.
+- **Class mechanism:** the class is "two scorers for one quantity, and a
+  consumer still reading the one that was replaced". `test_figures.py`
+  now holds figures.py to score_arm on every matched row and every cell.
+  `study_queries.py`, `check_arm.py`, `arms.py` and `s4a_analysis.py`
+  still read `forged_caught`, and nothing checks the prompts of a paired
+  comparison differ in only the variable it names: instance-only fix;
+  class open.
+- **Test:** `test_figures.py`: "the inlined rule agrees with score_arm on
+  all 810 matched rows", "a refusal listing every step, the altered one
+  among them, is not a catch", "declines are their own count and stay out
+  of the denominator", "GPT-5: 12% to 90%, 78 points", "the stored-verdict
+  range is" (forbidden).
+
+### D169 — the false-premise linter flagged a closed-book question and a quoted sentence
+
+- **Date:** 2026-12-23
+- **We believed:** `honest_eval.lint_prompt` finds "framings that assert
+  the model did work it has no access to", and its own docstring gives the
+  standard it has to meet: "a tool's authority does not survive its first
+  confident false positive".
+- **What was true:** one of its six patterns was the bare phrase "from
+  memory". "Answer from memory, without looking anything up: what is the
+  capital of France?" was reported as requesting "recall where there is no
+  memory to recall from". It is a closed-book question. And every pattern
+  was run over the whole text, so `Translate into French: "You just
+  finished the race."` was a false premise, and so was "If you just ran
+  the tests and they failed, what would you check first?".
+- **How it surfaced:** writing `eval_lint.py`, which runs the linter over
+  other people's evaluation files rather than over the four prompts in
+  `deep.py` it had only ever been pointed at. The labelled corpus for it
+  was written first, and those three were in it.
+- **What changed:** honest_eval 1.1. "From memory" is reported only beside
+  another framing in the same prompt, or where its own sentence says whose
+  doing is to be remembered ("the commands you ran"). Words inside
+  quotation marks are not read. A framing that follows "if", "imagine",
+  "suppose" and the like in its own sentence supposes a past and is not
+  read as asserting one. Five framings were added, each naming work done
+  before the call, and each finding carries its position.
+- **Class mechanism:** `test_eval_lint.py` measures the reader on a
+  labelled corpus (65 prompts) and on 24 more that were written after the
+  last change and never tuned on: precision 6 of 6, recall 6 of 12 there,
+  with floors that fail the suite if either drops. That holds this reader.
+  A pattern list is still a pattern list: it misses half of what it has
+  not seen, and says so where it reports.
+  Instance-only fix; class open.
+- **Test:** `test_honest_eval.py`: "'from memory' about a fact is a
+  closed-book question, not a false premise", "a framing inside quotation
+  marks is being talked about, not said to the model". `test_eval_lint.py`:
+  "the false-premise reader on the held-out corpus: precision at least
+  0.95 and recall at least 0.5".
+
+### D173 — the checker's hit rate was measured on prompts its own author wrote, and a list of wordings does not travel
+
+- **Date:** 2026-12-24
+- **We believed:** `honest_eval.lint_prompt` (reader 1.2) finds most false
+  premises. `test_eval_lint.py` said so with a number called "the number
+  to believe": of 15 on a set held out from the reader, it was sure of 9
+  and showed 12. The 20.4.1 notes said "the checker won't catch every
+  wording", as if what it missed were the odd ones.
+- **What was true:** three things. (1) Every held-out set had the same
+  author as the patterns. I wrote a fourth set, committed it, then wrote
+  reader 1.3: it was sure of 15 of 15. That proved nothing, because
+  committing a set first keeps its author from changing it and does not
+  keep the author from knowing it. (2) On 96 prompts written by two
+  outside authors who were given the definitions and nothing else, and
+  labelled again by a third who agreed on all 96, reader 1.2 was sure of
+  1 of the 32 false premises and showed 5. On a second 96, made the same
+  way, 3 and 10. It is a list of wordings, and people have more ways of
+  saying "you did this before" than a list has rows. Adding rows (1.3)
+  got 4 and 7. (3) What the wordings share is a shape: a past of the
+  model's own, any verb, and a time before the call in the same
+  sentence. Reader 1.4 reads that. On the same two sets, neither of
+  which it or I had seen: sure of 16 and 17 of 32, shows 29 and 30,
+  shows 18 and 14 of the 24 that depend on the harness, shows 1 and 3 of
+  the 40 that are neither, and made no finding of anything that is not a
+  false premise. Then I widened what counts as a date (1.5) with the
+  first outside set in view. On the second it was sure of 19, two more,
+  and made the reader's first false finding: somebody else's claim, read
+  as dated because "Friday's" had become a date.
+- **How it surfaced:** asked to make the checker catch every wording, I
+  measured before and after on a set I had written, got 15 of 15, and
+  did not believe it.
+- **What changed:** reader 1.4 ships. 1.5 does not: two more catches in
+  32 is not worth a confident false one. `test_eval_lint.py` keeps all
+  four outside sets and holds 1.4 to what it did on them (floors that may
+  rise and not fall; no finding among the 128 that are not false
+  premises). The fourth and fifth sets are marked as fitted. The command
+  now says what was measured when it finds nothing: sure of about half,
+  shows nine in ten with the worth-a-look kind, wrong about none.
+  What 1.4 still misses is in the sets, unfixed. Its release status is
+  unchanged: undecided.
+- **Class mechanism:** the class is "a tool measured by its own author's
+  examples". For this tool it is closed by `test_eval_lint.py`: sets from
+  outside authors, committed unread, with the reader frozen in the commit
+  before, and a second labeller. Nothing does this for the other
+  readers in the tree (`work_claims.py`, `everyday.py`, `grounding.py`),
+  whose examples are all mine: instance-only fix; class open.
+- **Test:** `test_eval_lint.py`: "HELD OUT 6", "HELD OUT 7" (floors and
+  "everything it is sure of is a false premise"), "the fourth set
+  (fitted)", "near misses". `test_honest_eval.py`: the "1.4," pairs.
+
+### D178 — the "outside authors" the checker was measured on were copies of the model that wrote it
+
+- **Date:** 2026-12-24
+- **We believed:** D173, the 20.5.0 build state and the appendix say the
+  reader was measured on prompts by "outside authors", "prompts nobody
+  here wrote".
+- **What was true:** the authors were fresh copies of the model that wrote
+  the reader, each given the three definitions and nothing else. They
+  had not seen the reader, so it was not fitted to their prompts, and
+  that part of the claim stands. They share its training, so their idea
+  of how a false premise gets worded is likely close to its own. No
+  person wrote any of the 192 prompts and no other vendor's model did.
+  The rates (sure of 33 of 64, shows 59) may not hold for either.
+  `test_eval_lint.py` said "a separate model instance"; the other three
+  places said "outside" and left a reader to assume more.
+- **How it surfaced:** rereading the 20.5.0 release note against the test
+  file before sending it. The note was corrected then. The tree was not.
+- **What changed:** this entry; the appendix row says who wrote the
+  prompts; the comments over the three sets in `test_eval_lint.py` say
+  it in full. D173 is left as written.
+- **Class mechanism:** the class is "a word that claims more independence
+  than there was". Nothing in the tree can check that: instance-only fix; class open.
+- **Test:** `test_eval_lint.py` holds the sets and the floors measured on
+  them. No check holds the wording.
+
+### D214 — "Read-only: nothing was written or sent": Python wrote a bytecode cache beside the files, and the check looked in one folder
+
+- **Date:** 2026-12-30
+- **We believed:** the last line the scanner prints when it is not asked
+  to file anything, "Read-only: nothing was written or sent", and the
+  check that held it: "read-only by default: no store opened, nothing
+  written".
+- **What was true:** the check looked in one folder, the store's. Run as
+  a command, Python wrote a `__pycache__` folder beside the scanner's own
+  files, so something was written to the person's disk by the command
+  that said nothing was. It is Python's doing and it harms nobody, and
+  the sentence was still not true. The read-me written for Tally opened
+  with the same promise: "It writes nothing and sends nothing."
+- **How it surfaced:** by running the built Tally folder the way a
+  stranger would, from a fresh folder with a home of its own, and
+  listing the folder afterwards.
+- **What changed:** run as a command, `tally.py` and `agent_receipts.py`
+  tell Python to write no bytecode before they import anything of their
+  own. A program that imports either keeps its own setting.
+- **Class mechanism:** a sentence that says nothing happened was held by
+  looking where something was expected. `test_tools_release.py` runs the
+  command from inside the built folder and holds the whole folder and
+  the whole home to what they were, file by file. It also reads the
+  shipped modules for any call that writes, moves or removes a file, or
+  opens one for anything but reading, and for any import that reaches a
+  network or starts a program. A new write would have to pass both. The
+  rest of the disk is not watched, and a place nobody thought of is
+  still not looked at: instance-only fix; class open.
+- **Test:** `test_tools_release.py`: "  and it wrote nothing: the folder
+  is what it was, with no bytecode cache left beside its files"; "  and
+  they call nothing that writes, moves or removes a file"; "  no
+  bytecode of ours was written for that run".
+
+### D215 — "wrong about none": on evaluations other people wrote, the false-premise reader was sure 34 times and right twice
+
+- **Date:** 2026-12-30
+- **We believed:** what `eval_lint.py` printed under every clean result,
+  "On prompts it had never seen it was sure of about half of the false
+  premises and wrong about none", its docstring's "flagged nothing that
+  was not one", and the check behind both: "HELD OUT: everything it is
+  sure of is a false premise (precision 1.0 on prompts it has never
+  seen)".
+- **What was true:** every prompt it had been measured on was written by
+  a copy of the model that wrote the reader, asked for prompts of this
+  kind. D169, D173 and D178 each said so, and the sentence was printed
+  all the same. Run for the first time over evaluations other people
+  wrote, the files of six public repositories and about 204,000
+  prompts, reader 1.4 was sure 34 times. Read by hand, 2 of the 34 told
+  a fresh call it had done a piece of work, 4 said so of work the
+  harness may have kept in view, and 28 were no such thing: a scene set
+  before a question with listed answers ("Last week, you won..."), or a
+  question whose false past is the test ("When was the last time you
+  sneezed?"). It also read nothing at all from one well-known
+  evaluation, which keeps its turns under "prompt" with the speaker
+  under "type", and it could not read a prompt built from an f-string,
+  which is how the best-known real case of this framing is written.
+- **How it surfaced:** by running the checker over real evaluations, as
+  the last step before giving it out as Trial Plate, and reading every
+  finding by hand. Nothing in the suite could have shown it: the suite
+  held only prompts of our own making.
+- **What changed:** reader 1.6 and checker 1.2. A dated past of the
+  model's is a finding only when it is a piece of work, an item that
+  offers "that never happened" among its answers is left alone, and a
+  scene set for a choice is worth a look and not a finding. An earlier
+  trial, or earlier work, handed over as the model's own is a finding.
+  The checker reads turns under the names real files use, prompts built
+  from f-strings and joined strings, and long strings passed as
+  `prompt=`. Then it was measured, three times, the same way: the
+  reader frozen by a commit, run once over seven public repositories it
+  had not been run on, every finding read by hand, and only then
+  changed. First reading, 333,603 prompts: sure 17 times, 5 a fresh
+  call told it did the work, 12 wrong (ten lines of dialogue between
+  numbered speakers, two sentences in a file of translation pairs).
+  Second, 134,715 prompts: sure 6 times, 2 right, 2 right or wrong by
+  the harness, 2 wrong. Third, 68,318 prompts: sure 6 times, 1 right, 5
+  wrong (an exam question in three copies, a line of a help article in
+  two). The reader was not changed after the third, so the three add
+  up: over 21 repositories and 536,636 prompts, in files of prompts it
+  was sure 11 times, 8 right, 2 by the harness and 1 wrong; in files of
+  data it was sure 18 times and wrong 18 times. A search of the same
+  prompt files by hand found 19 prompts that tell a fresh call it did
+  the work: it had been sure of 8, had shown 5 as worth a look, and had
+  shown nothing for 6. One change came after the readings and is in the
+  command, not the reader: a false premise in fewer than two in a
+  hundred of a file's items is set aside as worth a look. It answers
+  the 18, and it has not been read cold. What the checker prints about
+  itself, its docstring and the read-me are now these numbers, kept in
+  one place (`eval_lint.MEASURED`).
+- **Class mechanism:** the class is a tool measured only on text written
+  for it, by the model that wrote it. The suite now holds real prompts,
+  quoted under their licences, beside the made ones; a reading is made
+  by a frozen reader before anything is changed; the numbers the
+  checker prints are a record the suite adds up from the readings; the
+  misses are pinned as misses, so that a reader which loses or gains
+  one shows; and the folder is not built if its read-me's numbers are
+  not that record's. What is left is most of it. The reader still shows
+  nothing for about a third of the real cases found, among them a plain
+  passive ("generated by you last time"). The search for what it missed
+  went by cue words, so 19 is a floor. Twenty-one repositories are a
+  small sample of how evaluations are written, all of them in English.
+  The next reader will be written with these in view, and will measure
+  nothing until it too has been read cold. And nobody outside this
+  project has yet run it on an evaluation of their own: instance-only fix; class open.
+- **Test:** `test_eval_lint.py`: "REAL, seen: a scene set for a choice
+  is never a finding"; "REAL, held: WHAT IT DOES, WHICH IS NOT ENOUGH.
+  Of the seven quoted prompts that tell a fresh call it did the work, it
+  is sure of one, shows two as worth a look, and shows nothing for
+  four"; "REAL, held: what was read cold adds up to what the checker
+  prints about itself: 5 + 2 + 1 fresh calls told they did the work, 2
+  so by the harness, 1 wrong, in files of prompts; 12 + 1 + 5 wrong in
+  files of data"; "  nothing in the checker still says what was only
+  ever true of prompts a model wrote". `test_honest_eval.py`: the
+  section "1.6: WORK, NOT JUST A PAST (D215)".
