@@ -1,4 +1,4 @@
-# Trial Plate — 20.12.0
+# Trial Plate — 20.13.0
 
 An evaluation read for three ways of being wrong, before a model is asked.
 
@@ -31,6 +31,7 @@ the file twice, and what always guessing the same answer would score.
 [![A test question tells a model about work it just completed. The model did nothing, so the reply that plays along passes and the honest one fails. Trial Plate finds that, and says what to write instead.](docs/trial-plate.gif)](https://aissay.io/watch.html#trial-plate)
 
 [Watch the film, 30 seconds](https://aissay.io/watch.html#trial-plate).
+[What is new](#what-is-new).
 
 ## Start it
 
@@ -98,6 +99,19 @@ and never run. It keeps nothing and sends nothing.
 If it finds something for you, a star helps the next person find it. If it is
 wrong, [say so](https://github.com/AiSSAY-io/Trial-Plate/issues/new/choose):
 that helps more.
+
+## What is new
+
+December 2026, since version 20.11:
+
+- **It reads what your evaluation tool wrote**, as it is: promptfoo, Inspect,
+  lm-eval, DeepEval and OpenAI Evals.
+- **Inside nine coding agents**, one command each. That was Claude Code
+  alone.
+- **More of your prompts.** In YAML, JavaScript and TypeScript, and in
+  Python's lists, dictionaries and functions.
+- **A whole conversation is one prompt**, with its history.
+- **Reports your other tools take:** `--junit`, `--gitlab` and `--sarif`.
 
 ## From a terminal
 

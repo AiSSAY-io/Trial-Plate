@@ -1,6 +1,6 @@
 {
   "product": "trial-plate",
-  "version": "20.12.0",
+  "version": "20.13.0",
   "entry": "trial_plate.py",
   "modules": [
     "desk",
@@ -38,6 +38,7 @@
     ".claude-plugin/plugin.json",
     ".gitattributes",
     ".github/ISSUE_TEMPLATE/it-was-wrong.yml",
+    ".github/workflows/again.yml",
     ".github/workflows/tests.yml",
     ".github/workflows/tools.yml",
     ".pre-commit-hooks.yaml",

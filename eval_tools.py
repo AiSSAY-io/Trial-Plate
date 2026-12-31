@@ -76,8 +76,8 @@ def _prompt(v) -> tuple:
     """The same for a prompt that is either text or a chat, kept as text."""
     if isinstance(v, list) and len(v) == 1 and isinstance(v[0], str):
         v = v[0]
-    if isinstance(v, str) and v.lstrip()[:1] == "[":
-        try:
+    if isinstance(v, str):
+        try:                                             # parsed, and never guessed at from how it begins
             turns = json.loads(v)
         except ValueError:
             turns = None
