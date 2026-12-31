@@ -1,0 +1,21 @@
+{
+  "name": "trial-plate",
+  "displayName": "Trial Plate",
+  "version": "20.11.0",
+  "description": "Reads an AI evaluation for three ways of being wrong, and does the arithmetic on its scores, before a model is asked.",
+  "author": {
+    "name": "AiSSAY",
+    "email": "hello@aissay.io",
+    "url": "https://aissay.io"
+  },
+  "homepage": "https://aissay.io/tools.html#trial-plate",
+  "repository": "https://github.com/AiSSAY-io/Trial-Plate",
+  "keywords": [
+    "evaluation",
+    "evals",
+    "prompts"
+  ],
+  "network": {
+    "hosts": []
+  }
+}

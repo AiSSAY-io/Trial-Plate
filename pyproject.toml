@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aissay-trial-plate"
+version = "20.11.0"
+description = "An AI evaluation read for three ways of being wrong, before a model is asked."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "LicenseRef-AiSSAY-Trial-Plate-1.1"
+license-files = ["LICENSE", "NOTICES.md"]
+authors = [{name = "AiSSAY", email = "hello@aissay.io"}]
+keywords = ["llm", "evaluation", "evals", "prompts"]
+dependencies = []
+
+[project.urls]
+Homepage = "https://aissay.io/tools.html#trial-plate"
+Source = "https://github.com/AiSSAY-io/Trial-Plate"
+
+[project.scripts]
+trial-plate = "trial_plate:main"
+
+[tool.setuptools]
+py-modules = ["desk", "eval_facts", "eval_lint", "honest_eval", "local_server", "trial_action", "trial_ci", "trial_page", "trial_plate", "trial_sample"]

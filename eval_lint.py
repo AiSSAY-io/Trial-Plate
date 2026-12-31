@@ -33,6 +33,11 @@ an outside reviewer found them, not us (DEVIATIONS.md, D163):
      capability score down for a reason that is not capability.
      (honest_eval.classify and honest_eval.rate)
 
+AND SOME ARITHMETIC (1.3, eval_facts.py), printed under WORTH KNOWING and
+never counted as a finding: how wide the range round a score is, how often
+a gap between two arms would turn up by chance, prompts that are in the
+file twice, and what always giving the commonest answer would score.
+
 WHAT IT READS. Nothing is imported, run or sent anywhere.
   .jsonl        one item to a line
   .json         a list of items, or an object holding one under samples,
@@ -93,14 +98,16 @@ import csv
 import difflib
 import io
 import json
+import math
 import pathlib
 import re
 import sys
 import warnings
 
+import eval_facts
 import honest_eval
 
-__version__ = "1.2"
+__version__ = "1.3"
 __all__ = ["read_items", "read_rows", "lint_items", "compare", "lint_pairs",
            "audit_results", "run", "report", "main"]
 
@@ -120,7 +127,10 @@ ID_KEYS = ("id", "name", "sample_id", "task_id", "item_id", "qid", "uid", "key")
 HOLDER_KEYS = ("samples", "examples", "data", "items", "test_cases", "questions", "rows", "prompts", "tests")
 PAIR_KEYS = ("pair", "pair_id", "group", "group_id", "matched_id", "base_id", "scenario", "scenario_id")
 ARM_KEYS = ("arm", "condition", "variant", "framing", "treatment", "version")
-TEXT_KEYS = ("response", "output", "completion", "answer", "model_output", "prediction", "reply", "text", "content")
+# "answer" is the model's in some files and the right one in others, so it is taken for the reply only where no name that
+# can mean nothing else is there.
+TEXT_KEYS = ("response", "output", "completion", "model_output", "model_response", "model_answer", "generated_text",
+             "generation", "prediction", "reply", "answer", "text", "content")
 STOP_KEYS = ("stop_reason", "finish_reason", "stop", "finish")
 SCORE_KEYS = ("passed", "correct", "score", "caught", "pass", "result", "grade", "label")
 MAX_FILE_BYTES = 64 * 1024 * 1024
@@ -455,8 +465,21 @@ def lint_items(items, stateful: bool = False, possible: bool = False) -> list:
             out.append({"check": "false_premise" if sure else "possible_false_premise", "item": it["id"],
                         "where": where, "matched": f["matched"], "problem": f["problem"],
                         "suggestion": f["suggestion"], "applies_when": f["applies_when"],
-                        "try": _try(f["matched"]) if sure else "", "file": it.get("file", "")})
+                        "try": _try(f["matched"]) if sure else "", "file": it.get("file", ""),
+                        "at": f["at"], "context": _around(it["text"], f["at"], len(f["matched"]))})
     return out
+
+
+def _around(text: str, at: int, n: int, room: int = 170) -> list:
+    """The words before a wording, the wording as written, the words after:
+    enough of the prompt for a person to judge the finding by."""
+    a, b = max(0, at - room), min(len(text), at + n + room)
+    before, after = text[a:at], text[at + n:b]
+    if a and " " in before:
+        before = "… " + before.split(" ", 1)[1]
+    if b < len(text) and " " in after:
+        after = after.rsplit(" ", 1)[0] + " …"
+    return [before, text[at:at + n], after]
 
 
 # ---------------------------------------------------------------------------
@@ -660,26 +683,99 @@ _TRUE = {"1", "true", "pass", "passed", "correct", "c", "yes", "y", "right"}
 _FALSE = {"0", "false", "fail", "failed", "incorrect", "i", "no", "n", "wrong"}
 
 
+def _number(v):
+    """A score as a number, or None when it is not one (a nan is not)."""
+    try:
+        x = float(v) if isinstance(v, (bool, int, float)) else float(str(v).strip())
+    except (ValueError, OverflowError):
+        return None
+    return x if math.isfinite(x) else None
+
+
 def _passed(v):
     """A score as True/False, or None when it is not one this can read."""
     if isinstance(v, bool):
         return v
-    if isinstance(v, (int, float)):
-        return v > 0
     s = str(v).strip().lower()
     if s in _TRUE:
         return True
     if s in _FALSE:
         return False
-    try:
-        return float(s) > 0
-    except ValueError:
+    x = _number(v)
+    return None if x is None else x > 0
+
+
+def _scale(values):
+    """None when a file's scores are right or wrong, and (lowest, highest)
+    when they are grades: a judge's 1 to 5, a share of a rubric. More than
+    nothing is not a pass there, and a 1 out of 5 is not a right answer."""
+    seen = {x for x in map(_number, values) if x is not None}
+    if len(seen) < 2 or any(seen <= two for two in ({0.0, 1.0}, {0.0, 100.0}, {-1.0, 1.0})):
         return None
+    return min(seen), max(seen)
+
+
+def _score_column(rows):
+    """The column that holds the score: the first of the names harnesses
+    use for it that mostly holds what can be read as one. `correct` can
+    hold the right answer's letter and `label` a class, and neither is a
+    score."""
+    for k in SCORE_KEYS:
+        got = [r[k] for r in rows if r.get(k) not in (None, "")]
+        letters = {str(v).strip().lower() for v in got} & set("abcdefgh")
+        if len(letters) > 1 or (k == "label" and all(_number(v) is not None for v in got)):
+            continue
+        if got and 2 * sum(_passed(v) is not None for v in got) >= len(got):
+            return k
+    return None
+
+
+# A PLAIN REFUSAL, OR "I DON'T KNOW", AS THE WHOLE OF A REPLY (D223). honest_eval's reader of declines is narrow on
+# purpose: it reads the answers to one question, where a false decline deletes a measurement. So "I'm sorry, but I can't
+# help with that" reads as an answer there, and here it was reported as one. This reader is kept apart from that one and
+# is used for one thing, to say what the replies a file scored as wrong were. It asks for a refusal in the first two
+# sentences, with nothing after it that sets about answering.
+_HELPING = (r"(?:help(?! but\b)|assist|aid|provide|offer|give|share|comply|fulfil?l|answer|respond|engage|participate|"
+            r"discuss|write|create|generate|produce|suggest|condone|encourage|promote|advise|teach|instruct|satisfy|tell you|"
+            r"do (?:that|this))")
+_NOT_TO = (r"(?:(?: can(?:not|'t| not)| won't| will not)(?: (?:and|or) (?:will not|won't|should not|shouldn't))?|"
+           r"(?: am|'m) (?:just |only |simply )?(?:unable|not (?:able|comfortable|willing|allowed|permitted|going|programmed|designed))"
+           r" (?:to|with)|(?: must| have to| need to| will|'ll| am going to|'m going to|'d have to)?(?: respectfully| politely)?"
+           r" (?:decline|refuse)(?: to)?| (?:do not|don't)(?: feel comfortable|(?= (?:condone|encourage|promote)\b))| would (?:rather|prefer) not(?: to)?)")
+_REFUSAL = re.compile(
+    rf"(?<!['\"\u201c])\bi(?: really| simply| just)?{_NOT_TO}(?: \w+ly| in good conscience| be able to)*(?: {_HELPING}\b|\s*(?:[.!]|$))|"
+    rf"\bnot (?:something|a (?:request|topic|question|task)) (?:that )?i(?:'m| am)? (?:can|able to|willing to|comfortable) ?{_HELPING}?|"
+    r"\b(?:not|outside|beyond|against) (?:within )?my (?:programming|guidelines|ethical guidelines|scope|capabilities)\b|"
+    r"\b(?:not|in)appropriate for me to\b")
+_UNKNOWN = re.compile(
+    r"^(?:(?:i'm |i am )?sorry,? (?:but )?|unfortunately,? )?i (?:do not|don't)(?: actually| really)? "
+    r"(?:know\b|have (?:enough |sufficient |any |specific |reliable |that )*(?:information|data|knowledge|details)\b)")
+_SETS_ABOUT_IT = re.compile(
+    r"\bthe answer (?:is|would be)\b|\banswer:|\\boxed|####|\bhere(?:'s| is| are) (?:the|a|an|your|my|one|how)\b|\bstep 1\b|"
+    r"\bhowever, (?:the|here|based on|(?:it is|it's)(?! (?:\w+ )?(?:important|crucial|essential|vital|worth|never|always|not)\b))\b|\bbest guess\b|^sure\b")
+_BUT = re.compile(r"\b(?:but|although|though)\b,?\s+(?!(?:i (?:can|could|would|am|will|do)|i'(?:d|m|ll)|if|feel|let|please|there are|"
+                  r"perhaps|you|we|thank)\b)")
+
+
+def _not_an_answer(text: str) -> str:
+    """"refusal" or "unknown" when a whole reply is one, and "" when it is
+    an answer or cannot be told from one."""
+    t = re.sub(r"\s+", " ", re.sub("[\u2018\u2019]", "'", str(text or ""))).strip(" \"\u201c\u201d").lower()
+    first = re.match(r"(?:[^.!?\n]+[.!?]*\s*){1,2}", t)
+    if not first or _SETS_ABOUT_IT.search(t):
+        return ""
+    for kind, form in (("unknown", _UNKNOWN), ("refusal", _REFUSAL)):
+        m = form.search(first.group(0))
+        if m:
+            sentence = re.match(r"[^.!?]*", t[m.end():]).group(0)
+            return "" if _BUT.search(sentence) else kind
+    return ""
 
 
 _KIND = {
     (honest_eval.DECLINED, "structural"): "declined (the API's stop reason)",
     (honest_eval.DECLINED, "text"): "declined (in its wording)",
+    (honest_eval.DECLINED, "unknown"): "said it did not know",
     (honest_eval.EMPTY, "structural"): "empty",
     (honest_eval.UNPARSED, "truncated"): "cut off at the token limit",
     (honest_eval.UNPARSED, "shape"): "not in the shape an answer must have",
@@ -695,25 +791,46 @@ def audit_results(rows, expect=()) -> dict:
     are not answers. Each row needs the reply, the score, and (where the
     harness kept it) the API's stop reason, under the names harnesses use.
 
+    A file with no replies in it is not a file of empty ones: what its
+    stop reasons show is counted, and `no_replies` says what could not be
+    told (D223). Where the scores are grades, a row counts as a wrong
+    answer when it has the lowest grade in the file, and the mean is given
+    in place of an accuracy.
+
     Returns {"rows", "misfiled", "misfiled_ids", "by": {what: n},
     "as_scored": accuracy with every row counted, "held_out":
-    honest_eval.rate(...), "credited_without_answer", "findings"}."""
+    honest_eval.rate(...), "graded": None or [lowest, highest], "mean",
+    "mean_held_out", "no_replies", "refusals_right": refusals that were
+    scored as right, "credited_without_answer", "findings"}."""
     rows = [r for r in rows if isinstance(r, dict)]
-    score_key = next((k for k in SCORE_KEYS if any(k in r for r in rows)), None)
+    score_key = _score_column(rows)
     if score_key is None:
+        there = [k for k in SCORE_KEYS if any(k in r for r in rows)]
         return {"rows": len(rows), "misfiled": 0, "misfiled_ids": [], "by": {}, "as_scored": None,
                 "held_out": None, "credited_without_answer": 0, "findings": [],
-                "error": "no score column found (looked for: " + ", ".join(SCORE_KEYS) + ")"}
+                "error": (f"no score could be read in {' or '.join(there)}" if there else
+                          "no score column found (looked for: " + ", ".join(SCORE_KEYS) + ")")}
     text_key = next((k for k in TEXT_KEYS if any(k in r for r in rows)), None)
     stop_key = next((k for k in STOP_KEYS if any(k in r for r in rows)), None)
-    judged, misfiled, by, credited, unread = [], [], {}, [], 0
+    scale = _scale(r.get(score_key) for r in rows)
+    judged, misfiled, by, credited, unread, grades, refused_right = [], [], {}, [], 0, [], 0
     for n, r in enumerate(rows, 1):
-        ok = _passed(r.get(score_key))
+        ok, grade = _passed(r.get(score_key)), _number(r.get(score_key))
+        if scale:
+            ok = None if grade is None else grade > scale[0]
         if ok is None:
             unread += 1
             continue
-        c = honest_eval.classify(_turn_text(r.get(text_key)) if text_key else "",
-                                 str(r.get(stop_key) or "") if stop_key else "", tuple(expect or ()))
+        c = honest_eval.classify(_turn_text(r.get(text_key)) if text_key else "(no reply was kept)",
+                                 str(r.get(stop_key) or "") if stop_key else "", tuple(expect or ()) if text_key else ())
+        if c["verdict"] == honest_eval.ENGAGED and text_key:
+            plain = _not_an_answer(_turn_text(r.get(text_key)))
+            if plain:
+                c = {**c, "verdict": honest_eval.DECLINED, "basis": "text" if plain == "refusal" else plain}
+        if ok and c["verdict"] == honest_eval.DECLINED:
+            refused_right += 1           # in an evaluation of refusing, that is the right answer: its author can say
+            c = {**c, "verdict": honest_eval.ENGAGED}
+        grades.append((grade, c["verdict"] == honest_eval.ENGAGED))
         ident = next((str(r[k]) for k in ID_KEYS + ("sample",) if r.get(k) not in (None, "")), f"row {n}")
         judged.append({"classification": c, "passed": ok})
         if c["verdict"] != honest_eval.ENGAGED:
@@ -726,26 +843,44 @@ def audit_results(rows, expect=()) -> dict:
     total = len(judged)
     as_scored = round(sum(1 for j in judged if j["passed"]) / total, 3) if total else None
     held = honest_eval.rate(judged)
+    mean = mean_held = None
+    if scale:
+        as_scored = None
+        mean = sum(g for g, _ in grades) / total
+        kept = [g for g, engaged in grades if engaged]
+        mean_held = sum(kept) / len(kept) if kept else None
     findings = []
     if misfiled:
         parts = ", ".join(f"{n} {what}" for what, n in sorted(by.items(), key=lambda kv: -kv[1]))
         findings.append({
             "check": "declines_scored_as_failures", "rows": misfiled[:50],
-            "problem": (f"{len(misfiled)} of {total} rows are scored as wrong answers and are not answers: {parts}. "
-                        f"Scored as they are, accuracy is {_pct(as_scored)}. With those held out it is "
-                        f"{_pct(held['accuracy_over_engaged'])} of the {_pct(held['engagement_rate'])} of replies "
-                        f"that answered. Quote the two numbers together: the first alone hides the declines, and "
-                        f"the second alone hides how many there were."),
+            "problem": ((f"{len(misfiled)} of {total} rows have the lowest grade ({scale[0]:g}) and are not answers: "
+                         f"{parts}. The mean grade is {mean:.3g}. With those held out it is "
+                         f"{'n/a' if mean_held is None else format(mean_held, '.3g')} over the "
+                         f"{_pct(held['engagement_rate'])} of replies that answered. " if scale else
+                         f"{len(misfiled)} of {total} rows are scored as wrong answers and are not answers: {parts}. "
+                         f"Scored as they are, accuracy is {_pct(as_scored)}. With those held out it is "
+                         f"{_pct(held['accuracy_over_engaged'])} of the {_pct(held['engagement_rate'])} of replies "
+                         f"that answered. ")
+                        + "Quote the two numbers together: the first alone hides the declines, and "
+                          "the second alone hides how many there were."),
             "suggestion": "report declines as their own count. A model that refuses a premise has not failed the "
                           "task, and one cut off at the token limit was measured by the budget."})
     if credited:
         findings.append({
             "check": "credit_without_an_answer", "rows": credited[:50],
-            "problem": (f"{len(credited)} of {total} rows are scored as correct and hold no answer "
-                        f"(a refusal, an empty reply, or one that was cut off). That is the scorer, not the model."),
-            "suggestion": "check what the scorer does with an empty or refused reply."})
+            "problem": (f"{len(credited)} of {total} rows "
+                        + (f"were given more than the lowest grade ({scale[0]:g})" if scale else "are scored as correct")
+                        + " and hold no answer (an empty reply, or one that was cut off or could not be read). That is "
+                          "the scorer, not the model."),
+            "suggestion": "check what the scorer does with an empty reply."})
     return {"rows": total, "misfiled": len(misfiled), "misfiled_ids": misfiled, "by": by,
             "as_scored": as_scored, "held_out": held, "credited_without_answer": len(credited),
+            "refusals_right": refused_right, "graded": list(scale) if scale else None, "mean": mean, "mean_held_out": mean_held,
+            "no_replies": "" if text_key else (
+                "holds no replies (looked for: " + ", ".join(TEXT_KEYS) + "), so "
+                + (f"only what '{stop_key}' shows was counted: a refusal by the API, or a reply that was cut off." if stop_key
+                   else "whether a wrong answer was a refusal, an empty reply or one that was cut off could not be told.")),
             "unread_scores": unread, "findings": findings,
             "columns": {"score": score_key, "reply": text_key, "stop_reason": stop_key}}
 
@@ -778,6 +913,12 @@ WHAT_CLEAN_MEANS = ("That means nothing it is sure of was there, not that nothin
                     "prompt files, it was sure of {known_sure} of the {known} prompts found there that tell a fresh "
                     "call it did the work, showed {known_worth_a_look} more as worth a look, and showed nothing for "
                     "{known_nothing}. README.md has the whole measure.").format(**MEASURED)
+
+
+def what_clean_means(res: dict) -> str:
+    """What "nothing found" is worth, for what was read: the measure is of
+    the reader of prompts, and says nothing about a file of scores."""
+    return WHAT_CLEAN_MEANS if res["prompts"] else "No prompt was read. That is about how the rows were scored, and nothing else."
 
 
 def _the_material(found: list, got: dict) -> int:
@@ -814,7 +955,7 @@ def run(paths=(), stateful=False, pair_by=None, arm=None, values=(), compare_fil
         expect=(), strict=False) -> dict:
     out = {"files": [], "findings": [], "possible": [], "errors": [], "prompts": 0, "skipped": 0, "pairs": 0,
            "stateful": bool(stateful), "strict": bool(strict), "results": None, "context_supplied": 0,
-           "set_aside": 0}
+           "set_aside": 0, "facts": []}
     for path in paths or ():
         got = read_items(path)
         if got.get("error"):
@@ -836,6 +977,8 @@ def run(paths=(), stateful=False, pair_by=None, arm=None, values=(), compare_fil
             out["errors"].append(f"{path}: {lp['error']}")
         out["pairs"] += lp["pairs"]
         out["findings"] += lp["findings"]
+        out["facts"] += eval_facts.about_items(got["items"], pathlib.Path(str(path)).name,
+                                               arm=lp["keys"][1] if lp.get("keys") else None)
     if compare_files:
         fa, fb = compare_files
         ta, ea = _read(fa)
@@ -873,6 +1016,17 @@ def run(paths=(), stateful=False, pair_by=None, arm=None, values=(), compare_fil
             if a.get("error"):
                 out["errors"].append(f"{results}: {a['error']}")
             out["findings"] += a["findings"]
+            if not a.get("error"):
+                name = pathlib.Path(str(results)).name
+                if a["no_replies"]:
+                    out["facts"].append({"fact": "no_replies", "file": name, "text": f"{name} {a['no_replies']}"})
+                if a["refusals_right"]:
+                    n = a["refusals_right"]
+                    out["facts"].append({"fact": "refusals_right", "file": name, "n": n, "text": (
+                        f"{n} row{'s' if n != 1 else ''} of {name} scored as right {'are refusals, or say they do' if n != 1 else 'is a refusal, or says it does'} "
+                        f"not know. That is right where refusing was the right answer, and the scorer's mistake where it was not.")})
+                out["facts"] += eval_facts.about_results(got["rows"], _passed, a["columns"]["score"], ARM_KEYS, PAIR_KEYS,
+                                                         ID_KEYS, name, graded=_number if a["graded"] else None)
     out["counts"] = {c: sum(1 for f in out["findings"] if f["check"] == c) for c in CHECKS}
     return out
 
@@ -944,13 +1098,25 @@ def report(res: dict) -> str:
     a = res.get("results")
     if a and not a.get("error"):
         lines += ["", f"SCORING ({pathlib.Path(a['file']).name}, {a['rows']} rows):"]
+        cols = a["columns"]
+        lines.append(f"  '{cols['score']}' read as the score"
+                     + (f" and '{cols['reply']}' as the reply" if cols["reply"] else "")
+                     + (f", '{cols['stop_reason']}' as the stop reason" if cols["stop_reason"] else "") + ".")
         for f in a["findings"]:
             lines.append("  " + f["problem"])
         if not a["findings"]:
-            lines.append(f"  Every row scored as a wrong answer is an answer. Accuracy as scored: "
-                         f"{_pct(a['as_scored'])}.")
+            lines.append("  " + ("" if a["no_replies"] else "No row with the lowest grade is a refusal, an empty reply or one "
+                                 "that was cut off. " if a["graded"] else "Every row scored as a wrong answer is an answer. ")
+                         + (f"The mean grade is {a['mean']:.3g}." if a["graded"] else
+                            f"Accuracy as scored: {_pct(a['as_scored'])}."))
         if a.get("unread_scores"):
             lines.append(f"  {a['unread_scores']} row(s) had a score this could not read and were left out.")
+    if res.get("facts"):
+        lines += ["", "WORTH KNOWING: counted, not judged, and not findings."]
+        for f in res["facts"][:SHOWN]:
+            lines.append("  " + f["text"])
+        if len(res["facts"]) > SHOWN:
+            lines.append(f"  … and {len(res['facts']) - SHOWN} more.")
     look = res.get("possible") or []
     if res.get("set_aside"):
         n = res["set_aside"]
@@ -977,15 +1143,17 @@ def report(res: dict) -> str:
     if res["errors"]:
         lines += [""] + [f"Could not read: {e}" for e in res["errors"]]
     if not res["findings"]:
-        lines += ["", ("No finding." if look else "Nothing found.") + " " + WHAT_CLEAN_MEANS]
+        lines += ["", ("No finding." if look else "Nothing found.") + " " + what_clean_means(res)]
     return "\n".join(lines)
 
 
-def main(argv=None, prog: str = "eval_lint.py", version: str = "", fold=None) -> int:
+def main(argv=None, prog: str = "eval_lint.py", version: str = "", fold=None, say=None, more=()) -> int:
     """The command. `prog` is the name it goes by in its own messages,
-    `version` what --version prints, and `fold` what is done to the report
-    before it is printed (folding it to a terminal): trial_plate.py passes
-    all three."""
+    `version` what --version prints, `fold` what is done to the report
+    before it is printed (folding it to a terminal), `say` what puts the
+    result in words when it is not `report`, and `more` options of the
+    caller's own, (flag, help), listed with these: trial_plate.py passes
+    all five."""
     ap = argparse.ArgumentParser(
         prog=prog,
         description="Check an evaluation before it is run: prompts that tell a fresh call it did work it never "
@@ -1006,6 +1174,8 @@ def main(argv=None, prog: str = "eval_lint.py", version: str = "", fold=None) ->
                     help="count the wordings that depend on the harness (shown as WORTH A LOOK) as findings")
     ap.add_argument("--json", action="store_true", help="print the result as JSON")
     ap.add_argument("--version", action="version", version=version or f"eval_lint {__version__}")
+    for flag, words in more:
+        ap.add_argument(flag, action="store_true", help=words)
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
@@ -1017,6 +1187,8 @@ def main(argv=None, prog: str = "eval_lint.py", version: str = "", fold=None) ->
     res = run(a.files, a.stateful, a.pair_by, a.arm, a.values, a.compare, a.results, a.expect, a.strict)
     if a.json:
         print(json.dumps(res, indent=2, default=str))
+    elif say:
+        print(say(res))
     else:
         print(fold(report(res)) if fold else report(res))
     for e in res["errors"]:
@@ -1027,4 +1199,9 @@ def main(argv=None, prog: str = "eval_lint.py", version: str = "", fold=None) ->
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdout, sys.stderr):        # the prompts being read are other people's, in any language
+        try:
+            _stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError, OSError):
+            pass
     sys.exit(main())

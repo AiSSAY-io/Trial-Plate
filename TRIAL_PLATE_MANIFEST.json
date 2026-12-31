@@ -1,13 +1,22 @@
 {
   "product": "trial-plate",
-  "version": "20.10.2",
+  "version": "20.11.0",
   "entry": "trial_plate.py",
   "modules": [
+    "desk",
+    "eval_facts",
     "eval_lint",
     "honest_eval",
-    "trial_plate"
+    "local_server",
+    "trial_action",
+    "trial_ci",
+    "trial_page",
+    "trial_plate",
+    "trial_sample"
   ],
   "tests": [
+    "test_desk.py",
+    "test_eval_facts.py",
     "test_eval_lint.py",
     "test_honest_eval.py",
     "test_trial_plate.py"
@@ -19,18 +28,38 @@
     "DEVIATIONS.md",
     "README.md"
   ],
+  "extras": [
+    ".claude-plugin/icon.png",
+    ".claude-plugin/marketplace.json",
+    ".claude-plugin/plugin.json",
+    ".gitattributes",
+    ".github/ISSUE_TEMPLATE/it-was-wrong.yml",
+    ".github/workflows/tests.yml",
+    ".pre-commit-hooks.yaml",
+    "Start Trial Plate.bat",
+    "Start Trial Plate.command",
+    "action.yml",
+    "docs/trial-plate.gif",
+    "docs/trial-plate.png",
+    "pyproject.toml",
+    "skills/check/SKILL.md"
+  ],
   "deviations_cited": [
     "D163",
     "D169",
     "D173",
     "D178",
     "D214",
-    "D215"
+    "D215",
+    "D223",
+    "D227",
+    "D228"
   ],
   "full_only": {
     "test_analysis.py": "it checks AiSSAY's own analysis of agent runs, which uses the reader to tell a decline from a wrong answer; that analysis is not part of Trial Plate",
     "test_study_gate.py": "it holds AiSSAY's own study to the checker, prompt by prompt, and so it needs the study's files, which are not part of Trial Plate",
-    "test_tools_release.py": "it is the suite of the builder that makes this folder: it builds the folder and runs the command from inside it, so it cannot be one of the files in it"
+    "test_tools_release.py": "it is the suite of the builder that makes this folder: it builds the folder and runs the command from inside it, so it cannot be one of the files in it",
+    "test_welfare_desk.py": "it checks the welfare layer's own page, which is served by the same small local server as Trial Plate's; that page and the layer under it are not part of Trial Plate"
   },
   "built_from": "the AiSSAY tree, by make_tools_release.py; selection computed from imports"
 }

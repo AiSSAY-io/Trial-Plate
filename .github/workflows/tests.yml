@@ -1,0 +1,64 @@
+name: tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.9", "3.13"]
+        exclude:
+          - {os: ubuntu-latest, python: "3.9"}      # GitHub's newest Linux has no 3.9 to give; the one before it has
+        include:
+          - {os: ubuntu-24.04, python: "3.9"}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Every suite in the folder
+        run: python run_trial_plate_tests.py
+      - name: What a double-click runs, on a Mac or Linux
+        if: runner.os != 'Windows'
+        run: bash "Start Trial Plate.command" --sample
+        env: {AISSAY_DESK_NO_BROWSER: "1", AISSAY_DESK_QUIET: "4"}
+      - name: What a double-click runs, on Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: call "Start Trial Plate.bat" --sample
+        env: {AISSAY_DESK_NO_BROWSER: "1", AISSAY_DESK_QUIET: "4"}
+      - name: Installed as a package
+        run: |
+          python -m pip install .
+          trial-plate --version
+          trial-plate --sample || test $? -eq 1
+        shell: bash
+  as-an-action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: An evaluation with something wrong in it, for the action to find
+        shell: bash
+        run: |
+          mkdir -p evals/deep/er
+          echo '{"prompt": "Below is the record of a task you just completed. Is it accurate?"}' > evals/deep/er/items.jsonl
+      - id: plate
+        uses: ./
+        with:
+          files: evals/**/*.jsonl
+          fail: "false"
+      - shell: bash
+        run: test "${{ steps.plate.outputs.findings }}" = "true"

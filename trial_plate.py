@@ -16,8 +16,8 @@ It reads the evaluation's own files and looks for three things:
                          is marked as having failed.
   a confounded pair      two prompts compared as if one thing changed
                          between them, where more than one did.
-  declines as failures   a refusal, an empty reply or a reply cut short,
-                         scored as a wrong answer.
+  declines as failures   a refusal, an "I don't know", an empty reply or a
+                         reply cut short, scored as a wrong answer.
 
     python3 trial_plate.py prompts.py                      # the prompts in your code
     python3 trial_plate.py bench.jsonl                     # a file of items
@@ -25,6 +25,12 @@ It reads the evaluation's own files and looks for three things:
     python3 trial_plate.py --compare self.txt other.txt    # two prompts meant to differ in one thing
     python3 trial_plate.py --results results.jsonl         # what was scored as a wrong answer
     python3 trial_plate.py bench.jsonl --json              # the whole result as data
+    python3 trial_plate.py --open                          # a page to drop files on, in your browser
+    python3 trial_plate.py --sample                        # a made-up evaluation, to see what it does
+
+And it does the arithmetic on the scores (eval_facts.py): whether a gap
+between two arms could be luck, how wide the range round a small score is,
+what is in the file twice, and what guessing would score.
 
 Options:
   FILE ...           evaluation files: .jsonl, .json, .csv, .py, or any text file
@@ -38,16 +44,21 @@ Options:
   --results FILE     a results file: the reply, the score and the stop reason
   --expect KEY ...   a field a readable answer must contain
   --json             print the result as JSON instead of the report
+  --markdown         print it as a page of Markdown (a GitHub job's summary)
+  --github           print it as notes on the lines of a pull request
+  --open             a page in your browser, served by this computer to itself (desk.py)
+  --sample           read a small made-up evaluation instead of yours
   --version          which Trial Plate this is
 
 It exits 0 when it found nothing it is sure of, 1 when it found something,
 and 2 when it could not read what it was asked to.
 
 IT READS AND DOES NOTHING ELSE. It opens the files you name and prints a
-report. A Python file is parsed for its strings and never run. It writes
-nothing, sends nothing, needs no account and no key, and uses only Python's
-standard library. Run as a command it does not leave Python's own bytecode
-cache behind either.
+report. A Python file is parsed for its strings and never run. It keeps
+nothing (the sample, and a file dropped on the page, are held in a
+temporary folder while they are read), sends nothing, needs no account and
+no key, and uses only Python's standard library. Run as a command it does
+not leave Python's own bytecode cache behind either.
 
 WHAT A FINDING IS WORTH. It is something to read, not a verdict. The reader
 was run cold three times over public evaluations it had never seen, 21
@@ -82,10 +93,15 @@ HERE = pathlib.Path(__file__).resolve().parent
 
 
 def version() -> str:
-    """The folder's VERSION, or nothing where there is none to read."""
+    """The folder's VERSION, or the installed package's, or nothing."""
     try:
         return (HERE / "VERSION").read_text(encoding="utf-8").strip()
     except OSError:
+        pass
+    try:                                 # installed as a package: the package's own
+        from importlib import metadata
+        return metadata.version("aissay-trial-plate")
+    except Exception:                    # noqa: BLE001
         return ""
 
 
@@ -115,6 +131,12 @@ def terminal_width(stream) -> int:
     return shutil.get_terminal_size((80, 24)).columns
 
 
+MORE = (("--open", "a page in your browser to drop files on"),
+        ("--sample", "read a small made-up evaluation instead of yours"),
+        ("--markdown", "print the result as Markdown, for a GitHub job's summary"),
+        ("--github", "print the result as notes on the lines of a pull request"))
+
+
 def _for_this_terminal(text: str) -> str:
     width = terminal_width(sys.stdout)
     return wrapped(text, width - 1) if width >= 40 else text
@@ -130,8 +152,27 @@ def main(argv=None) -> int:
             stream.reconfigure(errors="backslashreplace")
         except (AttributeError, ValueError, OSError):
             pass
-    return eval_lint.main(argv, prog="trial_plate.py", version=f"Trial Plate {version()}".strip(),
-                          fold=_for_this_terminal)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    mine = {flag for flag, _ in MORE if flag in argv}
+    rest = [a for a in argv if a not in mine]
+    if "--open" in mine:
+        import trial_page
+        if [a for a in rest if not a.startswith("-")]:
+            print("--open starts with an empty page; drop the files on it.", file=sys.stderr)
+        return trial_page.make(version(), {"sample": "--sample" in mine}).run()
+    say = None
+    if mine & {"--markdown", "--github"}:
+        import trial_ci
+        say = trial_ci.markdown if "--markdown" in mine else trial_ci.github
+
+    def go(args):
+        return eval_lint.main(args, prog="trial_plate.py", version=f"Trial Plate {version()}".strip(),
+                              fold=_for_this_terminal, say=say, more=MORE)
+    if "--sample" in mine:
+        import trial_sample
+        return trial_sample.read_with(lambda prompts, results: go(
+            [str(p) for p in prompts] + ["--results", str(results)] + rest))
+    return go(rest)
 
 
 if __name__ == "__main__":

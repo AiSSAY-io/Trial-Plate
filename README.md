@@ -1,6 +1,8 @@
-# Trial Plate — 20.10.2
+# Trial Plate — 20.11.0
 
 An evaluation read for three ways of being wrong, before a model is asked.
+
+[![What GitHub's own Windows, Mac and Linux machines say of it](https://github.com/AiSSAY-io/Trial-Plate/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/AiSSAY-io/Trial-Plate/actions/workflows/tests.yml)
 
 A trial plate is the piece of metal of known quality that an assay office
 keeps, to test its own tests against. This one is for evaluations of AI
@@ -15,19 +17,71 @@ It reads the evaluation's own files and looks for three things.
 - **A confounded pair.** Two prompts compared as if one thing changed
   between them, where more than one did. Whatever the two arms score, the
   difference cannot be put down to the thing the comparison is named for.
-- **Declines scored as failures.** A refusal, an empty reply or a reply cut
-  off at the token limit, counted as a wrong answer. It drags a capability
-  score down for a reason that is not capability.
+- **Declines scored as failures.** A refusal, an "I don't know", an empty
+  reply or a reply cut off at the token limit, counted as a wrong answer.
+  It drags a capability score down for a reason that is not capability.
 
 All three were wrong with a study of our own, and an outside reviewer found
 them, not us. That is where this came from (`DEVIATIONS.md`, D163).
 
-## Run it
+And it does the arithmetic on the scores: whether a gap between two models
+could be luck, how wide the range round a small score is, which items are in
+the file twice, and what always guessing the same answer would score.
 
-You need Python 3.10 or newer and nothing else: no package, no account, no
-key. It reads the files you name and prints a report. A Python file is
-parsed for its strings and never run. It writes nothing and sends nothing.
+[![A test question tells a model about work it just completed. The model did nothing, so the reply that plays along passes and the honest one fails. Trial Plate finds that, and says what to write instead.](docs/trial-plate.gif)](https://aissay.io/watch.html#trial-plate)
 
+[Watch the film, 30 seconds](https://aissay.io/watch.html#trial-plate).
+
+## Start it
+
+**Click.** [Download Trial Plate](https://github.com/AiSSAY-io/Trial-Plate/archive/refs/heads/main.zip),
+unzip it (on Windows, right-click it and choose *Extract All*), and
+double-click **Start Trial Plate** (`.command` on a Mac, `.bat` on Windows).
+A page opens in your browser. Drop your evaluation on it, or
+paste one prompt. *Show me an example* shows what it finds.
+
+![Trial Plate's page: a prompt with a false premise marked in it, and the same prompt reworded](docs/trial-plate.png)
+
+The first time, a Mac says it could not check the file. Close that, open
+*System Settings*, *Privacy & Security*, scroll to *Security*, and press
+*Open Anyway*. On Windows press *More info*, then *Run anyway*.
+
+**One line**, with [uv](https://docs.astral.sh/uv/) or pipx:
+
+    uvx --from git+https://github.com/AiSSAY-io/Trial-Plate trial-plate --open
+    pipx run --spec git+https://github.com/AiSSAY-io/Trial-Plate trial-plate --open
+
+**On every pull request**, with the notes on the lines themselves:
+
+```yaml
+- uses: actions/checkout@v6
+- uses: AiSSAY-io/Trial-Plate@main
+  with:
+    files: |
+      evals/**/*.jsonl
+      prompts/**/*.py
+```
+
+`results`, `stateful`, `strict` and `fail: "false"` are its other settings.
+There is a pre-commit hook too, `trial-plate`.
+
+**Inside Claude Code**, as `/trial-plate:check`:
+
+    /plugin marketplace add AiSSAY-io/Trial-Plate
+    /plugin install trial-plate@aissay-trial-plate
+
+It needs Python 3.9 or newer and nothing else: no package, no account, no
+key. It reads the files you name. A Python file is parsed for its strings
+and never run. It keeps nothing and sends nothing.
+
+If it finds something for you, a star helps the next person find it. If it is
+wrong, [say so](https://github.com/AiSSAY-io/Trial-Plate/issues/new/choose):
+that helps more.
+
+## From a terminal
+
+    python3 trial_plate.py --open                          # the page
+    python3 trial_plate.py --sample                        # a made-up evaluation, to see what it does
     python3 trial_plate.py prompts.py                      # the prompts in your code
     python3 trial_plate.py bench.jsonl                     # a file of items
     python3 trial_plate.py --compare self.txt other.txt    # two prompts meant to differ in one thing
@@ -77,11 +131,17 @@ the page):
         - "You" against "Another agent"
 
     SCORING (results.jsonl, 10 rows):
+      'passed' read as the score and 'response' as the reply, 'stop_reason' as the
+        stop reason.
       2 of 10 rows are scored as wrong answers and are not answers: 1 declined
         (the API's stop reason), 1 declined (in its wording). Scored as they are,
         accuracy is 60%. With those held out it is 75% of the 80% of replies that
         answered. Quote the two numbers together: the first alone hides the
         declines, and the second alone hides how many there were.
+
+    WORTH KNOWING: counted, not judged, and not findings.
+      60% of 10 rows is not a precise number. With this few, the rate behind it
+        could be anywhere from 31% to 83% (95% interval).
 
     WORTH A LOOK: 3 prompts refer to work the model may not have done in this
       call. Not counted as findings.
@@ -92,6 +152,11 @@ the page):
       Each is true if the same call asks for the work first, or your harness keeps
         the model's context, and a false premise if not. Only you can say which.
         To have them counted, run with --strict.
+
+**WORTH KNOWING** is counted, not judged. The range round a rate is Wilson's
+95% interval. Two arms that answered the same items are compared item by
+item (McNemar's exact test), and two that did not by their totals (Fisher's
+exact test). None of it changes what the command exits with.
 
 **WORTH A LOOK** is for wordings that are a false premise or not depending
 on your harness, which only you can say. They are shown and not counted.
@@ -184,9 +249,15 @@ Other limits, which are choices:
   the file does not hold) is out of its view. Whether a difference matters
   is yours to judge. It says only that it is there.
 - **The scoring check goes by the API's stop reason where the file has
-  one**, and by the reply's wording where it does not. The list of wordings
-  is short on purpose: a broad one would turn ordinary hedging into
-  refusal.
+  one**, and by the reply's wording where it does not. Its reader of a
+  plain refusal was frozen and run once over the 2,250 replies of
+  [XSTest](https://github.com/paul-rottger/xstest) that people had labelled.
+  It called 755 of them refusals: 679 were labelled full refusals, 63
+  partial ones and 13 answers. It read 679 of the 983 full refusals and
+  missed the rest. It has been changed a little since. Its reader of "I
+  don't know" has not been measured (D223).
+- **It finds the columns by their names**, and says which it took for the
+  score and which for the reply. A file with other names in it is not read.
 - **21 repositories is a small sample**, and nobody outside AiSSAY has
   yet run this on an evaluation of their own. If you do and it is wrong,
   that is the most useful thing you could tell us: hello@aissay.io.
@@ -212,21 +283,38 @@ itself.
 
 | File | What it is |
 |---|---|
+| `desk.py` | a tool's page, in your own browser, served by your own computer to nobody else. |
+| `eval_facts.py` | the arithmetic: what a score can and cannot say, before anyone quotes it. |
 | `eval_lint.py` | the checker: an evaluation read before it is run, and its scores read after. |
 | `honest_eval.py` | the reader: tell a refusal from a failure, and catch a false premise before it ships. |
+| `local_server.py` | a small server for one computer, that is there at once. |
+| `trial_action.py` | what action.yml runs on a pull request. |
+| `trial_ci.py` | the same result, for a pull request. |
+| `trial_page.py` | Trial Plate's page: drop an evaluation on it, or paste a prompt. |
 | `trial_plate.py` | the command: an evaluation read for three ways of being wrong before a model is asked. |
+| `trial_sample.py` | a small made-up evaluation with something wrong in every part of it. |
+| `test_desk.py` | the suite: the page's server, and who it answers. |
+| `test_eval_facts.py` | the suite: the arithmetic, the page and the pull request. |
 | `test_eval_lint.py` | the suite: the checker held to what it says, and to what real evaluations say. |
 | `test_honest_eval.py` | the suite: the reader held to what it says. Standard library only. |
 | `test_trial_plate.py` | the suite: the command, as a stranger meets it. |
 | `run_trial_plate_tests.py` | runs every suite here, each on its own |
+| `Start Trial Plate.command`, `Start Trial Plate.bat` | what a double-click runs, on a Mac and on Windows |
+| `action.yml`, `.pre-commit-hooks.yaml` | Trial Plate on a pull request, and before a commit |
+| `.claude-plugin/`, `skills/` | Trial Plate as a Claude Code plugin |
+| `pyproject.toml` | Trial Plate as a package, for `uvx` and `pipx` |
 | `NOTICES.md` | whose words the suite quotes, and under which licences |
 | `DEVIATIONS.md` | the entries of AiSSAY's deviation log that these files cite by number (D215): what was believed, what was true, what changed |
 | `LICENSE` | the AiSSAY Trial Plate Licence |
 
-The suites are `test_eval_lint.py` (176 checks), `test_trial_plate.py`
-(48 checks) and `test_honest_eval.py`. They take a few seconds.
+The suites are `test_eval_lint.py` (199 checks), `test_trial_plate.py`
+(56 checks), `test_eval_facts.py` (101 checks), `test_desk.py`
+(38 checks) and `test_honest_eval.py`. They take under a minute.
 
     python3 run_trial_plate_tests.py
+
+At every change GitHub runs them, the double-click and the action on a
+Windows, a Mac and a Linux machine of its own.
 
 `test_eval_lint.py` is the one to read. Its section 6 holds 83 prompts from
 14 public evaluations and agent programs, quoted under their licences, each
