@@ -1,0 +1,45 @@
+name: Trial Plate
+description: Reads an AI evaluation for three ways of being wrong, and notes them on the pull request.
+author: AiSSAY
+branding:
+  icon: check-square
+  color: green
+inputs:
+  files:
+    description: The evaluation's files, one pattern to a line (evals/*.jsonl, prompts/**/*.py)
+    required: false
+    default: ""
+  results:
+    description: A results file, to see what was scored as a wrong answer
+    required: false
+    default: ""
+  stateful:
+    description: '"true" when the harness keeps the model''s context between the work and the question'
+    required: false
+    default: "false"
+  strict:
+    description: '"true" to count the wordings that depend on the harness as well'
+    required: false
+    default: "false"
+  fail:
+    description: '"false" to note what is found and let the job pass'
+    required: false
+    default: "true"
+outputs:
+  findings:
+    description: '"true" when it found something it is sure of'
+    value: ${{ steps.read.outputs.findings }}
+runs:
+  using: composite
+  steps:
+    - id: read
+      shell: bash
+      env:
+        PLATE: ${{ github.action_path }}
+        FILES: ${{ inputs.files }}
+        RESULTS: ${{ inputs.results }}
+        STATEFUL: ${{ inputs.stateful }}
+        STRICT: ${{ inputs.strict }}
+        FAIL: ${{ inputs.fail }}
+      run: |
+        "$(command -v python3 || command -v python)" "$PLATE/trial_action.py"

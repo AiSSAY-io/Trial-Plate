@@ -1,0 +1,7 @@
+- id: trial-plate
+  name: Trial Plate
+  description: Read evaluation prompts for a false premise and for pairs that differ in more than one thing
+  entry: trial-plate
+  language: python
+  types: [text]
+  files: (^|/)(evals?|prompts?|benchmarks?)/.*\.(jsonl|json|csv|py|txt|md)$

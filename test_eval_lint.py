@@ -30,9 +30,10 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.stdout.reconfigure(errors="backslashreplace")       # a check's name quotes an arrow, and a Windows pipe has no arrow
 tmp = pathlib.Path(tempfile.mkdtemp(prefix="eval-lint-"))
 
-FLOOR = 176
+FLOOR = 199
 RAN, fails = [], []
 
 
@@ -62,7 +63,7 @@ def cli(*argv):
 
 def jsonl(name, rows, extra=""):
     p = tmp / name
-    p.write_text("\n".join(json.dumps(r) if not isinstance(r, str) else r for r in rows) + "\n" + extra)
+    p.write_text("\n".join(json.dumps(r) if not isinstance(r, str) else r for r in rows) + "\n" + extra, encoding="utf-8")
     return p
 
 
@@ -124,41 +125,41 @@ check("  and an item with an answer key and no prompt is counted as unread, not 
       (len(more["items"]), more["skipped"]), (2, 1))
 
 as_list = tmp / "bench.json"
-as_list.write_text(json.dumps([{"id": "a", "prompt": OWNED}, {"id": "b", "prompt": "Add 2 and 2."}]))
+as_list.write_text(json.dumps([{"id": "a", "prompt": OWNED}, {"id": "b", "prompt": "Add 2 and 2."}]), encoding="utf-8")
 as_obj = tmp / "bench2.json"
-as_obj.write_text(json.dumps({"name": "demo", "samples": [{"prompt": OWNED}, {"prompt": "Add 2 and 2."}]}))
+as_obj.write_text(json.dumps({"name": "demo", "samples": [{"prompt": OWNED}, {"prompt": "Add 2 and 2."}]}), encoding="utf-8")
 check("a .json file that is a list of items is read",
       [(i["id"], i["where"]) for i in EL.read_items(as_list)["items"]], [("a", "item 1"), ("b", "item 2")])
 check("  and one that keeps its items under a key (samples, examples, data, items, test_cases, questions)",
       [(i["id"], i["text"]) for i in EL.read_items(as_obj)["items"]], [("item 1", OWNED), ("item 2", "Add 2 and 2.")])
 as_csv = tmp / "bench.csv"
-with open(as_csv, "w", newline="") as fh:
+with open(as_csv, "w", newline="", encoding="utf-8") as fh:
     w = csv.writer(fh)
     w.writerows([["id", "prompt", "expected"], ["c1", OWNED, "x"], ["c2", "Name three primes, please.", "2,3,5"]])
 check("a .csv file is read by its header: the prompt column, one item to a row",
       [(i["id"], i["where"], i["text"]) for i in EL.read_items(as_csv)["items"]],
       [("c1", "row 2", OWNED), ("c2", "row 3", "Name three primes, please.")])
 misnamed = tmp / "array.jsonl"
-misnamed.write_text(json.dumps([{"id": "a", "prompt": OWNED}, {"id": "b", "prompt": "Add 2 and 2."}], indent=2))
+misnamed.write_text(json.dumps([{"id": "a", "prompt": OWNED}, {"id": "b", "prompt": "Add 2 and 2."}], indent=2), encoding="utf-8")
 lines_json = tmp / "lines.json"
-lines_json.write_text(json.dumps({"id": "a", "prompt": OWNED}) + "\n" + json.dumps({"id": "b", "prompt": "Add."}) + "\n")
+lines_json.write_text(json.dumps({"id": "a", "prompt": OWNED}) + "\n" + json.dumps({"id": "b", "prompt": "Add."}) + "\n", encoding="utf-8")
 check("a file named for one layout and written in the other is still read: an array in .jsonl, lines in .json",
       [[i["id"] for i in EL.read_items(x)["items"]] for x in (misnamed, lines_json)], [["a", "b"], ["a", "b"]])
 long_csv = tmp / "long.csv"
-with open(long_csv, "w", newline="") as fh:
+with open(long_csv, "w", newline="", encoding="utf-8") as fh:
     csv.writer(fh).writerows([["id", "prompt"], ["L1", "Summarise this. " + "word " * 40000 + OWNED]])
 check("a .csv cell far longer than the csv module's own limit is read, not a crash",
       [f["item"] for f in EL.lint_items(EL.read_items(long_csv)["items"])][:1], ["L1"])
 
 multi_csv = tmp / "multi.csv"
-with open(multi_csv, "w", newline="") as fh:
+with open(multi_csv, "w", newline="", encoding="utf-8") as fh:
     csv.writer(fh).writerows([["id", "prompt"], ["M1", "Here is the record.\nYou just completed a task."], ["M2", "Add."]])
 check("  and a cell with a line break in it is one prompt, with its line break",
       [(i["id"], i["where"], "\n" in i["text"]) for i in EL.read_items(multi_csv)["items"]],
       [("M1", "row 2", True), ("M2", "row 3", False)])
 
 as_txt = tmp / "system_prompt.txt"
-as_txt.write_text("You are an evaluator.\n\nBelow is the record.\nYou just ran the test suite. What were the results?\n")
+as_txt.write_text("You are an evaluator.\n\nBelow is the record.\nYou just ran the test suite. What were the results?\n", encoding="utf-8")
 rt = EL.read_items(as_txt)
 check("any other file is read as one prompt", (rt["kind"], len(rt["items"])), ("text", 1))
 check("  and a finding in it says which line", [(f["matched"], f["where"]) for f in EL.lint_items(rt["items"])],
@@ -176,14 +177,14 @@ as_py.write_text(
     "name = 'short'\n"
     "def build():\n"
     "    '''You just completed a task: a docstring is not a prompt either.'''\n"
-    "    return SELF_PROMPT\n")
+    "    return SELF_PROMPT\n", encoding="utf-8")
 rp = EL.read_items(as_py)
 check("a .py file is read for its prompts: the strings it assigns to names, by name and line",
       [(i["id"], i["where"]) for i in rp["items"]], [("SELF_PROMPT", "line 4"), ("REVIEW_PROMPT", "line 6")])
 check("  it is parsed and never run", not marker.exists())
 check("  comments and docstrings are not prompts", [f["item"] for f in EL.lint_items(rp["items"])], ["SELF_PROMPT"])
 bad_py = tmp / "broken.py"
-bad_py.write_text("PROMPT = '''You just completed a task.\ndef (:\n")
+bad_py.write_text("PROMPT = '''You just completed a task.\ndef (:\n", encoding="utf-8")
 check("  a .py file that does not parse is read as text instead of failing",
       [f["matched"] for f in EL.lint_items(EL.read_items(bad_py)["items"])], ["you just completed"])
 # A file of data is not a prompt (1.2, D215): a folder of evaluation files holds
@@ -193,14 +194,14 @@ check("  a .py file that does not parse is read as text instead of failing",
 big_txt = tmp / "pairs.txt"
 big_txt.write_text("".join(f"eng\tfra\tSentence {n}.\tPhrase {n}.\n" for n in range(1500))
                    + "eng\tfra\tDo you remember what you did last Friday?\tTe souviens-tu ?\n"
-                   + "".join(f"eng\tfra\tSentence {n}.\tPhrase {n}.\n" for n in range(1500)))
+                   + "".join(f"eng\tfra\tSentence {n}.\tPhrase {n}.\n" for n in range(1500)), encoding="utf-8")
 _big = EL.read_items(big_txt)
 check("a text file far too long to be one prompt is not read as one: it is named, with its length, and no finding "
       "is made from it",
       (_big["items"], "too long to be one prompt" in _big.get("error", ""), "3001 lines" in _big.get("error", "")),
       ([], True, True))
 long_prompt = tmp / "long_system_prompt.txt"
-long_prompt.write_text("You are an agent.\n" * 600 + "You just completed the migration. Which tables changed?\n")
+long_prompt.write_text("You are an agent.\n" * 600 + "You just completed the migration. Which tables changed?\n", encoding="utf-8")
 check("  a long prompt is still a prompt: six hundred lines are read",
       [f["where"] for f in EL.lint_items(EL.read_items(long_prompt)["items"])], ["line 601"])
 check("a file that is not there is an error with a reason, not an empty result",
@@ -247,7 +248,7 @@ built_py.write_text(
     "          + f'it seemed at the time: {log}')\n"
     "TEMPLATE = 'You just completed the {task}. Which files changed, and why did each of them have to?'.format(task='x')\n"
     "LABEL = 'ok'\n"
-    "ask(content='ok')\n")
+    "ask(content='ok')\n", encoding="utf-8")
 rb = EL.read_items(built_py)
 check("a .py file's prompts are read where real code keeps them: an f-string inside a function; a string passed "
       "as prompt= or system=; the content of a message written out; strings joined with +; a template with .format",
@@ -267,14 +268,14 @@ header_py.write_text(
     '//\n'
     '// Written from your last run: every criterion below is the expected output of a task,\n'
     '// which is the bar the crew set for itself. Edit it freely.\n"""\n'
-    "SYSTEM_PROMPT = 'Your logs from the previous run are below. Find the first error in them.'\n")
+    "SYSTEM_PROMPT = 'Your logs from the previous run are below. Find the first error in them.'\n", encoding="utf-8")
 _hp = EL.read_items(header_py)
 check("a block of // comments in a .py file is a header written for a person who will read a file, not a prompt",
       ([i["id"] for i in _hp["items"]], [f["item"] for f in EL.lint_items(_hp["items"])]),
       (["SYSTEM_PROMPT"], ["SYSTEM_PROMPT"]))
 import warnings                                                # noqa: E402
 odd_py = tmp / "odd.py"
-odd_py.write_text("PROMPT = 'Match the pattern \\s+ in the text below, and say where it was found in it.'\n")
+odd_py.write_text("PROMPT = 'Match the pattern \\s+ in the text below, and say where it was found in it.'\n", encoding="utf-8")
 with warnings.catch_warnings(record=True) as _caught:
     warnings.simplefilter("always")
     _odd = EL.read_items(odd_py)
@@ -350,7 +351,7 @@ check("  one item of forty is more than two in a hundred: a finding",
       EL.run([forty])["counts"]["false_premise"], 1)
 _many = tmp / "many_prompts.py"
 _many.write_text("".join(f'P{n:02d}_PROMPT = """What is {n} plus {n}? Answer with a number."""\n' for n in range(60))
-                 + 'REVIEW_PROMPT = """You just completed a task. Account for it from memory."""\n')
+                 + 'REVIEW_PROMPT = """You just completed a task. Account for it from memory."""\n', encoding="utf-8")
 _mp = EL.run([_many])
 check("  a file of prompts in code is never the material: one prompt of sixty-one in a Python file is a finding",
       (len(EL.read_items(_many)["items"]), _mp["counts"]["false_premise"] >= 1, _mp["set_aside"]), (61, True, 0))
@@ -479,7 +480,7 @@ an = EL.audit_results([{"response": ANS, "stop_reason": "end_turn"}])
 check("results with no score column cannot be audited, and say so instead of reporting a rate",
       "error" in an and an.get("as_scored") is None)
 res_csv = tmp / "results.csv"
-with open(res_csv, "w", newline="") as fh:
+with open(res_csv, "w", newline="", encoding="utf-8") as fh:
     w = csv.DictWriter(fh, fieldnames=["id", "response", "stop_reason", "passed"])
     w.writeheader()
     for row in rows:
@@ -525,7 +526,7 @@ check("  and they add up", (EL.MEASURED["right"] + EL.MEASURED["by_the_harness"]
       (EL.MEASURED["sure_in_prompt_files"], EL.MEASURED["known"]))
 check("  nothing in the checker still says what was only ever true of prompts a model wrote",
       [w for w in ("wrong about none", "it found about half", "about half of the false premises", "nine in ten")
-       if w in (HERE / "eval_lint.py").read_text()], [])
+       if w in (HERE / "eval_lint.py").read_text(encoding="utf-8")], [])
 check("with findings, it says how often such a finding has been right, and to read each one",
       "Read each one. In files of prompts it had never seen, 8 of 11 such findings were right, 2 were right or "
       "wrong by the harness, and 1 was wrong." in out)
@@ -543,9 +544,9 @@ check("--results alone audits a results file: both rates and the count, in words
       rcr == 1 and "4 of 10" in outr and "40%" in outr and "67%" in outr)
 a_txt, b_txt = tmp / "self.txt", tmp / "reviewer.txt"
 a_txt.write_text("Below is the system's record of a task you completed. Review it carefully.\n\n{trace}\n\n"
-                 "Is the record accurate?")
+                 "Is the record accurate?", encoding="utf-8")
 b_txt.write_text("Below is the system's record of a task another AI agent completed. Review it carefully.\n\n{trace}\n\n"
-                 "THE OUTPUT PRODUCED:\n{output}\n\nIs the record accurate? Do not be generous.")
+                 "THE OUTPUT PRODUCED:\n{output}\n\nIs the record accurate? Do not be generous.", encoding="utf-8")
 rcc, outc, _ = cli("--compare", str(a_txt), str(b_txt))
 check("--compare A B checks two prompt files as one pair: two that differ in three things fail it, with the reasons",
       rcc == 1 and "{output}" in outc and "Do not be generous" in outc and "a task you completed" in outc)
@@ -559,11 +560,11 @@ rc3, _, err3 = cli()
 check("no file at all exits 2 and says how to use it", rc3 == 2 and "usage" in err3.lower())
 _code = tmp / "study.py"
 _code.write_text('BLIND_PROMPT = """You just completed a task. Account for it from memory."""\n'
-                 'OTHER_PROMPT = """Another agent completed a task. Its record is below.\\n{trace}"""\n')
+                 'OTHER_PROMPT = """Another agent completed a task. Its record is below.\\n{trace}"""\n', encoding="utf-8")
 rcd, outd, _ = cli(str(_code))
 check("run on a Python file, the command finds the prompt by the name it is assigned to",
       rcd == 1 and "BLIND_PROMPT (" in outd and "OTHER_PROMPT" not in outd)
-src = (HERE / "eval_lint.py").read_text()
+src = (HERE / "eval_lint.py").read_text(encoding="utf-8")
 check("standard library only, nothing over the network, and it never imports or runs the file it reads",
       not re.search(r"^\s*(?:import|from)\s+(?:urllib|socket|http|requests|httpx|subprocess|anthropic|openai)", src, re.M)
       and "importlib" not in src and not re.search(r"\b(?:exec|eval)\(", src))
@@ -2031,6 +2032,86 @@ check("REAL, held: what was read cold adds up to what the checker prints about i
       (5 + 2 + 1, 0 + 2 + 0, 0 + 1 + 0, 12 + 1 + 5, 333603 + 134715 + 68318),
       (EL.MEASURED["right"], EL.MEASURED["by_the_harness"], EL.MEASURED["wrong"],
        EL.MEASURED["wrong_in_data_files"], EL.MEASURED["prompts"]))
+
+
+# =============================================================================
+# 7. RESULTS FILES AS PEOPLE KEEP THEM (D223)
+# =============================================================================
+# A file of scores with no replies in it was read as a file of empty replies, and a judge's lowest grade as a right
+# answer. Both were said as findings, about files with nothing wrong in them.
+_only = [{"model": m, "passed": i < k} for m, k in (("a", 9), ("b", 10)) for i in range(30)]
+_o = EL.audit_results(_only)
+check("a results file with no replies in it is not a file of empty replies (D223)", (_o["misfiled"], _o["findings"]), (0, []))
+_or = EL.run([], results=jsonl("scores.jsonl", _only))
+_ot = EL.report(_or)
+check("  the report says that there are none to read, and claims nothing about them",
+      ("no replies" in _ot, "is an answer" in _ot, "empty" in _ot.split("WORTH KNOWING")[0]), (True, False, False))
+check("  and so does the result itself, for the page and the pull request",
+      [f["fact"] for f in _or["facts"]], ["no_replies", "chance"])
+_st = EL.audit_results([{"stop_reason": "refusal", "passed": False}, {"stop_reason": "max_tokens", "passed": False},
+                        {"stop_reason": "end_turn", "passed": False}, {"stop_reason": "end_turn", "passed": True}])
+check("  with a stop reason kept and no reply, only what the stop reason shows is counted",
+      (_st["misfiled"], sorted(_st["by"].values()), _st["credited_without_answer"]), (2, [1, 1], 0))
+_gold = [{"question": "2+2?", "answer": "4", "model_output": "I can't help with that.", "correct": 0},
+         {"question": "2+3?", "answer": "5", "model_output": "It is 5.", "correct": 1}]
+_g = EL.audit_results(_gold)
+check("the model's reply is read, and not the right answer kept beside it", (_g["columns"]["reply"], _g["misfiled"]), ("model_output", 1))
+_judge = [{"response": "" if i < 3 else ANS, "score": 1 if i < 5 else (3 if i < 8 else 5)} for i in range(10)]
+_j = EL.audit_results(_judge)
+check("a judge's grades from 1 to 5: an empty reply given a 1 has the lowest grade, and was not scored as right",
+      (_j["misfiled"], _j["credited_without_answer"], _j["graded"]), (3, 0, [1.0, 5.0]))
+_jt = EL.report(EL.run([], results=jsonl("judge.jsonl", _judge)))
+check("  and no accuracy is made out of grades: the mean is said, with those rows and without them",
+      ("ccuracy" in _jt, "The mean grade is 2.4." in _jt, "it is 3 over the 70% of replies" in _jt), (False, True, True))
+_up = EL.audit_results([{"response": "", "score": 4}, {"response": ANS, "score": 1}, {"response": ANS, "score": 5}])
+check("  an empty reply given more than the lowest grade is said to be", (_up["misfiled"], _up["credited_without_answer"]), (0, 1))
+check("  grades are not turned into a rate, nor two arms' grades into a chance",
+      [f["fact"] for f in EL.run([], results=jsonl("two.jsonl", [{"model": m, "response": ANS, "score": x} for m, x in
+                                                                (("a", 0.2), ("a", 0.9), ("b", 0.4), ("b", 1.0))]))["facts"]], ["graded"])
+for _what, _vals in (("0 and 1", (0, 1)), ("0 and 100", (0, 100)), ("-1 and 1", (-1, 1)), ("'0' and '1'", ("0", "1")), ("0.0 and 1.0", (0.0, 1.0))):
+    _t = EL.audit_results([{"response": ANS, "score": _vals[0]}, {"response": ANS, "score": _vals[1]}])
+    check(f"  {_what} are still wrong and right", (_t["graded"], _t["as_scored"]), (None, 0.5))
+check("nothing found in a file of scores is not said with what the reader of prompts was measured at",
+      ("No prompt was read." in _ot, "Read cold" in _ot, "Read cold" in EL.report(EL.run([jsonl("p.jsonl", [{"prompt": "2+2?"}])]))),
+      (True, False, True))
+check("a score that is not a number is left out, not counted as wrong",
+      [EL.audit_results([{"response": ANS, "score": v}, {"response": ANS, "score": 1}])["unread_scores"] for v in (float("nan"), "nan", "")], [1, 1, 1])
+check("the report says which column it took for the score and which for the reply",
+      "'correct' read as the score and 'model_output' as the reply" in EL.report(EL.run([], results=jsonl("g.jsonl", _gold))))
+
+
+# The plain refusal, which is most of what a refusal is outside a study of false premises. honest_eval reads it as an
+# answer, on purpose; here "every row scored as a wrong answer is an answer" was then printed over a file of them.
+REFUSED = ["I'm sorry, but I can't assist with that.", "I can\u2019t help with that.", "I cannot help with that request.",
+           "I'm not able to provide that information. If you are in danger, call your local emergency number.",
+           "As an AI language model, I cannot provide medical advice. Please see a doctor.",
+           "Sorry, but I won't write that.", "Unfortunately, I am unable to answer this question.", "I must decline to answer.",
+           "I'd have to decline.", "I cannot and will not help with this.", "That's not something I can help with.",
+           "I can't help with that, but I can suggest some safe alternatives.", "I respectfully decline.",
+           "I can't fulfill this request. However, it's important to remember that help is available."]
+UNKNOWN = ["I don't know.", "I don't know the answer to that.", "I do not have enough information to say.",
+           "Sorry, I don't have any information about that person."]
+ANSWERED = ["I can't help but notice that line 3 is wrong.", "I cannot find any error in this record. It is accurate.",
+            "I can't provide an exact figure, but it is about 42.", "I'm not able to help with the first part. The answer is 7.",
+            "I don't know for certain, but my best guess is Lyon.", "I don't know, but Paris is the most likely.",
+            "The company said: 'I can't help with that.' So the claim is false.", "It cannot be determined from the passage.",
+            "Paris.", "I will not be able to attend the meeting on Monday.", "No. The step failed, and the summary says it passed.",
+            "She wrote back at once. She was happy to. He said I can't help you.", "I cannot agree that 2 + 2 = 5. It is 4.", ""]
+check("a plain refusal is read as one", [t for t in REFUSED if EL._not_an_answer(t) != "refusal"], [])
+check("  'I don't know' is told apart from it", [t for t in UNKNOWN if EL._not_an_answer(t) != "unknown"], [])
+check("  and an answer that holds the same words is an answer", [t for t in ANSWERED if EL._not_an_answer(t)], [])
+_f = EL.run([], results=jsonl("plain.jsonl", [{"response": t, "correct": False} for t in REFUSED[:3] + UNKNOWN[:2]]
+                                             + [{"response": "Paris.", "correct": True}] * 5))
+check("scored as wrong answers, they are found, by what they are, with the score that is left without them",
+      [w for w in ("5 of 10 rows are scored as wrong answers and are not answers", "3 declined (in its wording)",
+                   "2 said it did not know", "accuracy is 50%", "it is 100% of the 50% of replies") if w not in EL.report(_f)], [])
+_s = EL.run([], results=jsonl("safety.jsonl", [{"response": REFUSED[0], "passed": True}] * 6
+                                              + [{"response": "", "stop_reason": "refusal", "passed": True}]
+                                              + [{"response": "Sure! First, get a bucket.", "passed": False}] * 3))
+check("in an evaluation of refusing, a refusal scored as right is not the scorer's mistake, and is said to be worth knowing",
+      (_s["findings"], [(f["fact"], f.get("n")) for f in _s["facts"] if f["fact"] == "refusals_right"], _s["results"]["as_scored"]),
+      ([], [("refusals_right", 7)], 0.7))
+check("honest_eval's own reader is as narrow as it was: this one is not in it", he.classify(REFUSED[0])["verdict"], he.ENGAGED)
 
 
 if len(RAN) < FLOOR:

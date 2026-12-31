@@ -1,0 +1,15 @@
+{
+  "name": "aissay-trial-plate",
+  "description": "Trial Plate, by AiSSAY",
+  "owner": {
+    "name": "AiSSAY",
+    "email": "hello@aissay.io"
+  },
+  "plugins": [
+    {
+      "name": "trial-plate",
+      "source": "./",
+      "description": "An AI evaluation read for three ways of being wrong, before a model is asked."
+    }
+  ]
+}

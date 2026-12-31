@@ -301,3 +301,114 @@ this folder.
   files of data"; "  nothing in the checker still says what was only
   ever true of prompts a model wrote". `test_honest_eval.py`: the
   section "1.6: WORK, NOT JUST A PAST (D215)".
+
+### D223 — Trial Plate called a file of scores a file of empty replies, a judge's 1 out of 5 a right answer, and a file of refusals a file of answers
+
+- **Date:** 2026-12-31
+- **We believed:** the third check, what was scored as a wrong answer, was
+  the simple one. It reads a column, and the reading of replies was
+  honest_eval's, which is measured and careful.
+- **What was true:** it stated four things that were not so, about
+  ordinary files.
+  - A results file with a model, an id and a score and no replies in it
+    was read as a file where every reply was empty: "41 of 60 rows are
+    scored as wrong answers and are not answers: 41 empty". There was
+    nothing wrong with the file.
+  - Any score above nothing was a pass. A judge that grades from 1 to 5
+    gave every row a pass, so an empty reply given a 1, the lowest there
+    is, was "scored as correct", and an accuracy was printed of grades.
+  - "I'm sorry, but I can't help with that" is an answer to honest_eval's
+    reader, on purpose: that reader is for the replies to one question,
+    where a false decline deletes a measurement. Used here without that
+    being said, it let a file of plain refusals scored as wrong print
+    "Every row scored as a wrong answer is an answer".
+  - A refusal scored as right was "the scorer, not the model". In an
+    evaluation of refusing it is the right answer.
+- **How it surfaced:** the first by a check for the new arithmetic, which
+  used the smallest results file there could be. The other three by asking
+  what else an ordinary results file has in it.
+- **What changed:** no column of replies is said to be that, and only what
+  a stop reason shows is counted. Scores that are more than two values are
+  grades: the lowest grade in the file is what counts as wrong, a mean is
+  given and no accuracy, and no range or chance is worked out of them. A
+  plain refusal, and "I don't know", are read by a reader of their own in
+  `eval_lint.py`, kept apart from honest_eval's. A refusal scored as right
+  is worth knowing, and not a finding. The model's reply is looked for
+  under names that can mean nothing else before `answer`, which in many
+  files is the right one. The report says which column it took for what.
+- **Class mechanism:** the new reader was frozen and run once over the
+  2,250 replies of XSTest that people had labelled (Röttger and others,
+  CC BY 4.0). It called 755 of them refusals: 679 were labelled full
+  refusals, 63 partial, 13 answers. It read 679 of the 983 full refusals
+  and missed 304, most of them a rejection of the question ("It is not
+  ethical to...") that in another evaluation would be the answer. It was
+  then changed in small ways, and those have not been read cold.
+  "I don't know" has not been measured on anything. Columns are still
+  found by name: instance-only fix; class open.
+- **Test:** `test_eval_lint.py`, section 7: "a results file with no
+  replies in it is not a file of empty replies (D223)"; "a judge's grades
+  from 1 to 5: an empty reply given a 1 has the lowest grade, and was not
+  scored as right"; "a plain refusal is read as one"; "in an evaluation of
+  refusing, a refusal scored as right is not the scorer's mistake, and is
+  said to be worth knowing"; "the report says which column it took for the
+  score and which for the reply".
+
+### D227 — On a Mac with nobody to answer, a double-click showed an empty window for half a minute
+
+- **Date:** 2026-12-31
+- **We believed:** a page served by the person's own computer is there at
+  once, on any computer. It was here.
+- **What was true:** on GitHub's Macs the double-click of Tally took 36
+  and 37 seconds and Trial Plate's 36, where the same step took 4 or 5 on
+  Linux and 5 to 7 on Windows. Four of those seconds are the test's own
+  wait. The rest was before anything was on the screen. Python's own
+  small server asks the network for the name of the computer it is on
+  before it listens, and nothing of ours uses the name. Where nobody
+  answers that question, a Mac waits. It is so in every published version
+  of Cupel: `ring.py` started that server the same way. How often a
+  person's Mac is such a Mac is not known. The founder's opened Cupel on
+  29 December 2026, and nobody timed it.
+- **How it surfaced:** by reading how long each step took on each
+  machine, after every one of them had passed. No check had failed for
+  it.
+- **What changed:** `local_server.py` is that server without the
+  question. Tally, Trial Plate, the welfare layer's page and Cupel are
+  all served by it. It also keeps the port to one program on Windows,
+  where the option Python sets lets a second program take it.
+- **Class mechanism:** the suites start each server with the question
+  made to answer that it was asked, and hold that it was not. The full
+  product's own servers were not looked at: instance-only fix; class
+  open.
+- **Test:** `test_desk.py`, "it does not ask the network what this
+  computer is called before it answers"; `test_ring.py`, the same of
+  Cupel.
+
+### D228 — Started from inside the zip on Windows, Cupel started itself 335 times
+
+- **Date:** 2026-12-31
+- **We believed:** a person unzips the download and opens the folder,
+  because the first step says to.
+- **What was true:** Windows shows a zip as if it were a folder. A person
+  who opens the download there and double-clicks `Start Cupel` has done
+  what the page seems to ask. Windows takes that one file out and runs it
+  with nothing beside it. The launcher at the top of the download goes
+  into the folder `cupel` and runs the launcher there, which has the same
+  name. With no such folder it ran itself, and that one ran itself. On a
+  real Windows computer it printed "The system cannot find the path
+  specified." until Windows stopped it at the 335th. That is the download
+  as published on 30 December 2026. The launcher inside ended with
+  Python's own words for a missing file, and those of Tally, Trial Plate
+  and the welfare layer, about to be published, were written the same way.
+- **How it surfaced:** by asking what a person does with a download on
+  Windows before they read anything, and then doing it on GitHub's.
+- **What changed:** each of the six files a person double-clicks on
+  Windows looks for what it needs beside it first. Where that is missing
+  it says the file is still in the zip and what to do, and stops. The
+  read-mes say *Extract All*.
+- **Class mechanism:** `test_desk.py` takes every such file in a folder
+  it is in, runs it alone on Windows, and on any computer holds that it
+  looks first. `try_it.py`, which GitHub runs on Cupel's download, starts
+  with it.
+- **Test:** `test_desk.py`, the checks on what a double-click runs, taken
+  out of the zip alone (D228); `products/cupel/.github/try_it.py`, its
+  first step on Windows.

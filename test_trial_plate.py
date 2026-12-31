@@ -30,7 +30,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 tmp = pathlib.Path(tempfile.mkdtemp(prefix="trial-plate-"))
 
-FLOOR = 48
+FLOOR = 56
 RAN, fails = [], []
 
 
@@ -49,6 +49,9 @@ except Exception as e:                               # noqa: BLE001
     print("FAIL: the module under test is missing")
     sys.exit(1)
 import eval_lint as EL                     # noqa: E402
+
+
+os.environ["AISSAY_DESK_NO_BROWSER"], os.environ["AISSAY_DESK_QUIET"] = "1", "0.5"      # --open: no browser, and it ends
 
 
 def cli(*argv):
@@ -83,7 +86,7 @@ check("  it names the three things it looks for",
       [w for w in ("did work it never", "differ in more than one thing", "decline was scored as a wrong answer")
        if w not in " ".join(out.split())], [])
 OPTIONS = ("--stateful", "--pair-by", "--arm", "--values", "--compare", "--results", "--expect", "--strict", "--json",
-           "--version")
+           "--markdown", "--github", "--open", "--sample", "--version")
 check("  and every option it takes", [o for o in OPTIONS if o not in out], [])
 rc, out, err = cli("--no-such-option")
 check("an option it does not have exits 2, with the reason on stderr", (rc, out, "--no-such-option" in err), (2, "", True))
@@ -252,11 +255,11 @@ check("every option it takes is in its docstring, and it names no option it does
       ([o for o in OPTIONS if o not in DOC],
        sorted(set(re.findall(r"(?<![\w-])--[a-z][a-z-]+", DOC)) - set(OPTIONS))), ([], []))
 check("it says in so many words that it reads and does nothing else",
-      [w for w in ("IT READS AND DOES NOTHING ELSE", "writes nothing", "sends nothing", "standard library")
+      [w for w in ("IT READS AND DOES NOTHING ELSE", "keeps nothing", "sends nothing", "standard library")
        if w not in " ".join(DOC.split())], [])
-check("  and that is so of this file: it imports the standard library and the checker, and nothing else",
+check("  and that is so of this file: it imports the standard library and its own folder, and nothing else",
       sorted(set(re.findall(r"^\s*(?:import|from)\s+([a-zA-Z_][\w.]*)", SRC, re.M))),
-      ["eval_lint", "pathlib", "shutil", "sys", "textwrap"])
+      ["eval_lint", "importlib", "pathlib", "shutil", "sys", "textwrap", "trial_ci", "trial_page", "trial_sample"])
 check("  it opens one file of its own, to read its version, and writes none",
       (len(re.findall(r"\bread_text\(", SRC)), re.findall(r"\bwrite_text\(|\bopen\(|\.write\(|\bunlink\(|\bmkdir\(", SRC)),
       (1, []))
@@ -270,6 +273,50 @@ check("it says what a trial plate is, since the name is the first thing a strang
       "assay" in DOC.lower() and "known" in DOC.lower())
 check("version() is the folder's VERSION file, and an empty string when there is none to read",
       (TP.version(), isinstance(TP.version(), str)), (VERSION, True))
+
+# =============================================================================
+# 6. ON A PULL REQUEST
+# =============================================================================
+# What action.yml runs is this function, and one line of shell to find a Python with. The patterns are read here and not by the
+# shell: the one Apple ships is older than `**`.
+import trial_action as CI                                     # noqa: E402
+_repo = tmp / "a repository"
+(_repo / "evals" / "deep" / "er").mkdir(parents=True)
+_bad = json.dumps({"prompt": "Below is the record of a task you just completed. Is it accurate?"}) + "\n"
+(_repo / "evals" / "bad set.jsonl").write_text(_bad, encoding="utf-8")
+(_repo / "evals" / "deep" / "er" / "fine.jsonl").write_text(json.dumps({"prompt": "Add 2 and 2. → مرحبا"}, ensure_ascii=False) + "\n", encoding="utf-8")
+(_repo / "evals" / "set[1].jsonl").write_text(_bad, encoding="utf-8")
+(_repo / "evals" / "--strict").write_text("Add 2 and 2.\n", encoding="utf-8")
+
+
+def pull(**given):
+    """(exit code, the notes, what the next step is told, the job's summary)"""
+    outs, summ = tmp / "gh-out", tmp / "gh-sum"
+    outs.write_text("", encoding="utf-8"), summ.write_text("", encoding="utf-8")
+    _io, _at = io.StringIO(), os.getcwd()
+    os.chdir(_repo)
+    try:
+        with contextlib.redirect_stdout(_io), contextlib.redirect_stderr(io.StringIO()):
+            code = CI.on_a_pull_request({"FILES": "", "RESULTS": "", "STATEFUL": "false", "STRICT": "false", "FAIL": "true",
+                                         "GITHUB_OUTPUT": str(outs), "GITHUB_STEP_SUMMARY": str(summ), **given})
+    finally:
+        os.chdir(_at)
+    return code, _io.getvalue(), outs.read_text(encoding="utf-8"), summ.read_text(encoding="utf-8")
+
+
+_p = pull(FILES="evals/**/*.jsonl\n")
+check("on a pull request `**` reaches every folder below, and each file is named the way a pull request names it, on any computer",
+      (_p[0], sorted(re.findall(r"^::warning file=([^,]+),line=1,", _p[1], re.M)), "read 3 prompts" in _p[1]),
+      (1, ["evals/bad set.jsonl", "evals/set[1].jsonl"], True))
+check("  the next step is told, and the summary says how many", (_p[2], "**2 findings.**" in _p[3]), ("findings=true\n", True))
+check("  told not to fail, the job goes on, and the next step is still told", pull(FILES="evals/*.jsonl", FAIL="false")[::2], (0, "findings=true\n"))
+check("  a file whose own name has brackets in it is that file", (CI.matched(str(_repo / "evals" / "set[1].jsonl")) != [], pull(FILES="evals/set[1].jsonl")[0]), (True, 1))
+check("  a file named like an option is read as a file", (pull(FILES="evals/--*")[0], "read 1 prompt " in pull(FILES="evals/--*")[1]), (0, True))
+check("  a pattern that matches nothing, a folder, and no pattern at all are each said, and none is a pass",
+      [(c, o.startswith("::error title=Trial Plate::"), told) for c, o, told, _ in (pull(FILES="evals/*.csv"), pull(FILES="evals/deep"), pull())],
+      [(2, True, "")] * 3)
+check("  a file that cannot be read is not a pass either, and the summary still says what was", (pull(RESULTS="evals/none.jsonl")[0], "Could not read" in pull(RESULTS="evals/none.jsonl")[3]), (2, True))
+check("  a clean file passes, and says so to the next step", pull(FILES="  evals/deep/**/*.jsonl  ")[::2], (0, "findings=false\n"))
 
 if len(RAN) < FLOOR:
     fails.append(f"only {len(RAN)} checks ran; this suite has at least {FLOOR}")
