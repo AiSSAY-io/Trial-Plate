@@ -1,6 +1,6 @@
 {
   "product": "trial-plate",
-  "version": "20.10.0",
+  "version": "20.10.2",
   "entry": "trial_plate.py",
   "modules": [
     "eval_lint",

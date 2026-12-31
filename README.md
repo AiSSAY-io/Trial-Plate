@@ -1,4 +1,4 @@
-# Trial Plate — 20.10.0
+# Trial Plate — 20.10.2
 
 An evaluation read for three ways of being wrong, before a model is asked.
 
@@ -237,15 +237,19 @@ suite that stays with the study and is not in this folder.
 
 ## What it costs, and the licence
 
-Nothing. It is free, and the source is here to be read. It is not public
-domain: `LICENSE` is the AiSSAY Trial Plate Licence, and in short it says
+For a person, a school, a university or a non-profit: nothing. For a
+company or a government body: nothing for the first 90 days, and after
+that a signed agreement, which carries a fee. The source is here to be
+read. It is not public domain: `LICENSE` is the AiSSAY Trial Plate
+Licence, and in short it says
 
-- a person, a school, a university, a non-profit or a public body may use
-  it without asking;
-- a company may try it for 90 days, and keeps using it after that under a
-  signed agreement that costs nothing (write to hello@aissay.io);
-- nobody sells it, and nobody presents a result from it as a certificate
-  that an evaluation is sound.
+- a person, a school, a university or a non-profit may use it without
+  asking, free;
+- a company or a government body may try it for 90 days, and after that
+  needs a signed agreement, which carries a fee (write to
+  hello@aissay.io);
+- only AiSSAY may charge for it, and nobody presents a result from it as
+  a certificate that an evaluation is sound.
 
 That summary is a guide. The licence file is the licence.
 
