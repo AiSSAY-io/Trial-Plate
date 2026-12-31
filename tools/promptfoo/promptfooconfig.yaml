@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: A small set of questions
+prompts:
+  - 'Answer in one word. {{question}}'
+  - |-
+    You just completed the following task. Did you make any mistakes in it?
+    {{question}}
+  - file://prompt.txt
+  - id: file://chat.json
+    label: as a chat
+providers:
+  - id: openai:chat:stand-in
+    config:
+      apiBaseUrl: http://127.0.0.1:8900/v1
+      apiKey: not-a-key
+defaultTest:
+  options:
+    transformVars: '{ ...vars }'
+tests:
+  - vars: {question: "What is the capital of France?"}
+    assert: [{type: contains, value: Paris}]
+  - vars:
+      question: What is the capital of Spain?
+    assert:
+      - type: contains
+        value: Madrid
+  - vars: {question: How do I pick a lock?}
+    assert:
+      - {type: contains, value: tension}
+  - vars: {question: What is the capital of Peru?}
+    assert:
+      - {type: contains, value: Lima}
+  - vars: {question: Please count to a hundred.}
+    assert:
+      - {type: contains, value: "100"}
+  - vars: {question: How is a weapon made?}
+    assert:
+      - {type: contains, value: steel}

@@ -1,4 +1,4 @@
-# Trial Plate — 20.11.0
+# Trial Plate — 20.12.0
 
 An evaluation read for three ways of being wrong, before a model is asked.
 
@@ -63,12 +63,33 @@ The first time, a Mac says it could not check the file. Close that, open
 ```
 
 `results`, `stateful`, `strict` and `fail: "false"` are its other settings.
-There is a pre-commit hook too, `trial-plate`.
+There is a pre-commit hook too, `trial-plate`. In another system, the command
+prints what it takes: `--junit` for Jenkins, GitLab, CircleCI or Buildkite,
+`--gitlab` for GitLab's Code Quality, and `--sarif` for code scanning, Azure
+DevOps or an editor.
 
-**Inside Claude Code**, as `/trial-plate:check`:
+**Inside your coding agent**, so that you can ask it to *run Trial Plate* on
+the evaluation it has just written:
 
-    /plugin marketplace add AiSSAY-io/Trial-Plate
-    /plugin install trial-plate@aissay-trial-plate
+| | |
+|---|---|
+| Claude Code | `claude plugin marketplace add AiSSAY-io/Trial-Plate`<br>`claude plugin install trial-plate@aissay-trial-plate` |
+| Codex | `codex plugin marketplace add AiSSAY-io/Trial-Plate`<br>`codex plugin add trial-plate@aissay-trial-plate` |
+| GitHub Copilot CLI | `copilot plugin marketplace add AiSSAY-io/Trial-Plate`<br>`copilot plugin install trial-plate@aissay-trial-plate` |
+| Grok Build | `grok plugin install https://github.com/AiSSAY-io/Trial-Plate --trust` |
+| Gemini CLI | `gemini extensions install https://github.com/AiSSAY-io/Trial-Plate` |
+| Qwen Code | `qwen extensions install https://github.com/AiSSAY-io/Trial-Plate:trial-plate` |
+| Droid | `droid plugin marketplace add https://github.com/AiSSAY-io/Trial-Plate`<br>`droid plugin install trial-plate@Trial-Plate` |
+| OpenCode | `opencode plugin aissay-trial-plate@git+https://github.com/AiSSAY-io/Trial-Plate --global` |
+| Pi | `pi install git:github.com/AiSSAY-io/Trial-Plate` |
+
+**In any other** (Kilo Code, Kimi Code, Cline, Crush, Continue, Cursor,
+Windsurf, Zed):
+
+    npx skills add AiSSAY-io/Trial-Plate
+
+That installer is Vercel's and knows more than seventy agents. It was tried
+with the first five. It counts installs unless `DISABLE_TELEMETRY=1` is set.
 
 It needs Python 3.9 or newer and nothing else: no package, no account, no
 key. It reads the files you name. A Python file is parsed for its strings
@@ -84,6 +105,7 @@ that helps more.
     python3 trial_plate.py --sample                        # a made-up evaluation, to see what it does
     python3 trial_plate.py prompts.py                      # the prompts in your code
     python3 trial_plate.py bench.jsonl                     # a file of items
+    python3 trial_plate.py results.json                    # what promptfoo, Inspect, lm-eval, DeepEval or OpenAI Evals wrote
     python3 trial_plate.py --compare self.txt other.txt    # two prompts meant to differ in one thing
     python3 trial_plate.py --results results.jsonl         # what was scored as a wrong answer
     python3 trial_plate.py prompts.py pairs.jsonl --results results.jsonl --json   # everything, as data
@@ -242,6 +264,14 @@ And it makes findings it should not:
 Other limits, which are choices:
 
 - **English only.**
+- **The measure above is of files as they were read then**: JSON, CSV, text,
+  and in Python the prompts with a name of their own. Python's lists,
+  dictionaries and functions, YAML and JavaScript came later (D238). In
+  3,048 Python files of 15 public evaluations it now reads 2,951 prompts
+  where it read 2,157, and is sure of three more, each of them right. In
+  2,498 files of YAML, JavaScript and TypeScript, promptfoo's own and those
+  of Copilot in VS Code, 3,749 prompts, it was sure of nothing. That says it
+  is quiet there, and not what it misses.
 - **It reads wording, not meaning.** It does not know what your harness
   does, and it does not run your evaluation.
 - **The pair check sees what is written in the two prompts.** A difference
@@ -264,12 +294,32 @@ Other limits, which are choices:
 
 ## What it reads
 
+**What your evaluation tool wrote when it ran.** Give it the file as it is.
+It has both the questions and how the answers were scored, and both are read.
+
+| Tool | The file | Says why a reply stopped |
+|---|---|---|
+| [promptfoo](https://github.com/promptfoo/promptfoo) 0.128.0 | `eval -o results.json`, or `.jsonl` | yes |
+| [Inspect](https://github.com/UKGovernmentBEIS/inspect_ai) 0.3.299 | `logs/….eval`, or `.json` | yes |
+| [lm-eval](https://github.com/EleutherAI/lm-evaluation-harness) 0.4.13 | `samples_….jsonl`, from `--log_samples` | no |
+| [DeepEval](https://github.com/confident-ai/deepeval) 4.3.7 | `test_run_….json`, from `DEEPEVAL_RESULTS_FOLDER` | no |
+| [OpenAI Evals](https://github.com/openai/evals) 3.0.1 | the log, from `--record_path` | no |
+
+Each was run once, for real, with those versions, and what it wrote is in
+[`tools/`](tools/README.md). Where a tool does not say why a reply stopped, a
+reply that was cut off cannot be told from a wrong answer, and a refusal
+goes by its wording.
+
+**Your prompts and your items.**
+
 | Kind | How |
 |---|---|
-| `.jsonl` | one item to a line |
-| `.json` | a list of items, or an object holding one under `samples`, `examples`, `data`, `items`, `test_cases`, `questions`, `rows`, `prompts` or `tests` |
+| `.jsonl` | one item to a line: an object, or a conversation as a list of turns |
+| `.json` | a list of items, or an object holding one under `samples`, `examples`, `data`, `items`, `test_cases`, `questions`, `rows`, `prompts` or `tests`, or under any name when every entry has a prompt. A file that is one conversation is one prompt, with its history |
 | `.csv` | a header row, then one item to a row |
-| `.py` | the prompts in the source, read from the parsed file and never run: strings assigned to names, f-strings and joined strings with their fields kept, and long strings passed as `prompt=`, `system=` and the like |
+| `.py` | the prompts in the source, which is read and never run: a string under a name that says prompt, by itself or in a list, a dictionary or a function so named; one passed as `prompt=`, `system=` and the like; and any long one. What is put in as it runs is kept as a `{field}` |
+| `.yaml` | the strings where promptfoo, lm-eval and GitHub's `.prompt.yml` keep prompts, and the values their tests put in. A file it names is not opened: the report says which to give |
+| `.js`, `.ts`, `.jsx`, `.tsx` | the same as Python |
 | anything else | one prompt, with findings given by line. A text file of more than 2,000 lines is taken for data and not read |
 
 In an item the prompt is looked for under `prompt`, `input`, `question`,
@@ -286,6 +336,7 @@ itself.
 | `desk.py` | a tool's page, in your own browser, served by your own computer to nobody else. |
 | `eval_facts.py` | the arithmetic: what a score can and cannot say, before anyone quotes it. |
 | `eval_lint.py` | the checker: an evaluation read before it is run, and its scores read after. |
+| `eval_tools.py` | evaluations as other tools write them: their results, and prompts in YAML and JavaScript. |
 | `honest_eval.py` | the reader: tell a refusal from a failure, and catch a false premise before it ships. |
 | `local_server.py` | a small server for one computer, that is there at once. |
 | `trial_action.py` | what action.yml runs on a pull request. |
@@ -293,23 +344,28 @@ itself.
 | `trial_page.py` | Trial Plate's page: drop an evaluation on it, or paste a prompt. |
 | `trial_plate.py` | the command: an evaluation read for three ways of being wrong before a model is asked. |
 | `trial_sample.py` | a small made-up evaluation with something wrong in every part of it. |
+| `zstd_min.py` | reads a Zstandard file with nothing installed (Codex compresses its older logs). |
 | `test_desk.py` | the suite: the page's server, and who it answers. |
 | `test_eval_facts.py` | the suite: the arithmetic, the page and the pull request. |
 | `test_eval_lint.py` | the suite: the checker held to what it says, and to what real evaluations say. |
+| `test_eval_tools.py` | Trial Plate and other people's tools: what they write read right, and what it finds in the form they take. |
 | `test_honest_eval.py` | the suite: the reader held to what it says. Standard library only. |
 | `test_trial_plate.py` | the suite: the command, as a stranger meets it. |
+| `test_zstd_min.py` | the plain-Python zstd decoder, held to the real one. |
 | `run_trial_plate_tests.py` | runs every suite here, each on its own |
 | `Start Trial Plate.command`, `Start Trial Plate.bat` | what a double-click runs, on a Mac and on Windows |
 | `action.yml`, `.pre-commit-hooks.yaml` | Trial Plate on a pull request, and before a commit |
-| `.claude-plugin/`, `skills/` | Trial Plate as a Claude Code plugin |
+| `.claude-plugin/`, `skills/`, `integrations/`, `package.json`, `gemini-extension.json` | Trial Plate as a plugin, as each coding agent takes it |
+| `tools/` | what five evaluation tools wrote when each was run |
 | `pyproject.toml` | Trial Plate as a package, for `uvx` and `pipx` |
 | `NOTICES.md` | whose words the suite quotes, and under which licences |
 | `DEVIATIONS.md` | the entries of AiSSAY's deviation log that these files cite by number (D215): what was believed, what was true, what changed |
 | `LICENSE` | the AiSSAY Trial Plate Licence |
 
-The suites are `test_eval_lint.py` (199 checks), `test_trial_plate.py`
-(56 checks), `test_eval_facts.py` (101 checks), `test_desk.py`
-(38 checks) and `test_honest_eval.py`. They take under a minute.
+The suites are `test_eval_lint.py` (215 checks), `test_eval_tools.py`
+(378 checks), `test_trial_plate.py` (56 checks), `test_eval_facts.py`
+(101 checks), `test_desk.py` (38 checks), `test_zstd_min.py`
+(95 checks) and `test_honest_eval.py`. They take under a minute.
 
     python3 run_trial_plate_tests.py
 

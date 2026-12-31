@@ -47,6 +47,11 @@ WHAT IT READS. Nothing is imported, run or sent anywhere.
                 is never run: strings assigned to names (PROMPT = "..."),
                 f-strings and joined strings with their {fields} kept, and
                 long strings passed as prompt=, system= and the like
+  .yaml, .js    the prompts in a config or in JavaScript and TypeScript,
+  and .ts       by the same rules (eval_tools.py)
+  what an evaluation tool wrote when it ran: promptfoo, Inspect, lm-eval,
+                DeepEval or OpenAI Evals. It holds the questions and the
+                scores, and both are read (eval_tools.py)
   anything else as one prompt, with findings given by line. A text file of
                 more than 2,000 lines is data, and is not read as a prompt
 In an item the prompt is looked for under: prompt, input, question,
@@ -105,9 +110,10 @@ import sys
 import warnings
 
 import eval_facts
+import eval_tools
 import honest_eval
 
-__version__ = "1.3"
+__version__ = "1.4"
 __all__ = ["read_items", "read_rows", "lint_items", "compare", "lint_pairs",
            "audit_results", "run", "report", "main"]
 
@@ -182,10 +188,33 @@ def _from_messages(msgs) -> tuple:
     return "\n".join(t for t in told if t.strip()), history
 
 
+def _a_talk(rows) -> bool:
+    """Whether a list is one conversation and not a list of prompts: every
+    entry says who is speaking, and the model is one of them or it opens
+    with a system message. Read as separate prompts, "the report you just
+    wrote" is a false premise; read as one, the report is in front of it."""
+    who = [t[0] for t in map(_turn, rows) if t] if isinstance(rows, list) else []
+    return bool(who) and len(who) == len(rows) and all(w and w in _MODEL_ROLES + _TOLD_ROLES + ("tool", "function") for w in who) \
+        and (who[0] in ("system", "developer", "systemmessage") or any(w in _MODEL_ROLES for w in who))
+
+
+def _sets_in(data: dict) -> list | None:
+    """What a file holds under names that are not in HOLDER_KEYS: each list
+    in it where every entry has a prompt, when the file is not one itself."""
+    asks = lambda x, n=1: bool(((_item(x, n, "") or {}).get("text") or "").strip())                              # noqa: E731
+    if asks(data):
+        return None
+    found = [v for v in data.values() if isinstance(v, list) and v and all(isinstance(x, (dict, list)) and asks(x) for x in v)]
+    return [x for v in found for x in ([v] if _a_talk(v) else v)] or None
+
+
 def _item(raw, n, where) -> dict | None:
     """One evaluation item as {"id", "where", "text", "history", "raw"}."""
     if isinstance(raw, str):
         return {"id": f"item {n}", "where": where, "text": raw, "history": False, "raw": None}
+    if _is_turns(raw):
+        text, history = _from_messages(raw)
+        return {"id": f"item {n}", "where": where, "text": text, "history": history, "raw": None}
     if not isinstance(raw, dict):
         return None
     text, history = "", False
@@ -203,41 +232,56 @@ def _item(raw, n, where) -> dict | None:
     return {"id": ident, "where": where, "text": text, "history": history, "raw": raw}
 
 
-_PROMPT_NAME = re.compile(r"prompt|template|instruction|question|system|query", re.I)
+_PROMPT_NAME = eval_tools.NAMED_FOR_ONE
 _PROMPT_ARG = re.compile(r"^(?:prompt|template|instructions?|question|system|system_prompt|system_message|"
                          r"content|message|query|user_prompt|user_message|preamble)$", re.I)
+# What the harnesses written in Python call the thing that holds a question, and the helpers that take one as it is.
+_PY_HOLDS = re.compile(r"^(?:Sample|LLMTestCase|ConversationalTestCase|Golden|Turn|ChatMessage(?:User|System)|(?:Human|System)Message|TestCase|EvalCase)$")
+_PY_TAKES = re.compile(r"^(?:system_message|user_message|prompt_template|from_template|PromptTemplate|HumanMessage|SystemMessage|"
+                       r"ChatMessageUser|ChatMessageSystem)$")
+_PY_GIVES = re.compile(r"prompt|template|instruction|question|(?:system|human|user|chat)_?message", re.I)      # a function that gives one back
+_PY_WRAPS = frozenset("dedent cleandoc indent fill str Template field Field".split())                         # what one is passed through on its way
+_PY_SAME = frozenset("format strip lstrip rstrip format_map replace removeprefix removesuffix expandtabs".split())   # what a string does and is still the one it was
 _MIN_UNNAMED = 120            # a string under a name that says nothing is a prompt when it is this long
 _MIN_ARG = 20                 # content="ok" is a value, not a prompt
 
 
+def _py_field(node) -> str:
+    """What is put into a prompt where the program runs, as {name}."""
+    try:
+        name = ast.unparse(node)
+    except Exception:                                        # noqa: BLE001
+        name = "field"
+    return "{" + (name if re.fullmatch(r"\w+", name) else re.sub(r"\W+", "_", name).strip("_")[:40] or "field") + "}"
+
+
 def _py_text(node) -> str | None:
     """A prompt as the source writes it, or None when the node is not one:
-    a string, an f-string (its fields kept as {fields}), strings joined
-    with +, and a string with .format(), .strip() or dedent() around it."""
+    a string, an f-string, strings joined with + or .join() or filled with
+    %, and one with .format(), .strip() or dedent() around it. What is put
+    in when it runs is kept as a {field}."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     if isinstance(node, ast.JoinedStr):
-        parts = []
-        for v in node.values:
-            if isinstance(v, ast.Constant) and isinstance(v.value, str):
-                parts.append(v.value)
-            elif isinstance(v, ast.FormattedValue):
-                try:
-                    name = ast.unparse(v.value)
-                except Exception:                            # noqa: BLE001
-                    name = "field"
-                parts.append("{" + (name if re.fullmatch(r"\w+", name) else re.sub(r"\W+", "_", name).strip("_")
-                                    or "field") + "}")
-        return "".join(parts)
+        return "".join(v.value if isinstance(v, ast.Constant) and isinstance(v.value, str) else _py_field(v.value) if isinstance(v, ast.FormattedValue) else ""
+                       for v in node.values)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         left, right = _py_text(node.left), _py_text(node.right)
-        return left + right if left is not None and right is not None else None
+        if left is None and right is None:
+            return None
+        return (left if left is not None else _py_field(node.left)) + (right if right is not None else _py_field(node.right))
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+        text = _py_text(node.left)
+        return None if text is None else re.sub(r"%(?:\((\w+)\))?[-+ #0-9.]*[srdifgxe]", lambda m: "{" + (m.group(1) or "field") + "}", text).replace("%%", "%")
     if isinstance(node, ast.Call):
         f = node.func
-        if isinstance(f, ast.Attribute) and f.attr in ("format", "strip", "lstrip", "rstrip", "format_map"):
+        if isinstance(f, ast.Attribute) and f.attr in _PY_SAME:
             return _py_text(f.value)
-        if (isinstance(f, ast.Name) and f.id == "dedent" or isinstance(f, ast.Attribute) and f.attr == "dedent") \
-                and len(node.args) == 1:
+        if isinstance(f, ast.Attribute) and f.attr == "join" and len(node.args) == 1 and isinstance(node.args[0], (ast.List, ast.Tuple)):
+            between, parts = _py_text(f.value), [(_py_text(v), v) for v in node.args[0].elts]
+            if between is not None and any(t is not None for t, _ in parts):
+                return between.join(t if t is not None else _py_field(v) for t, v in parts)
+        if len(node.args) == 1 and (f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else "") in _PY_WRAPS:
             return _py_text(node.args[0])
     return None
 
@@ -249,15 +293,24 @@ def _a_comment_block(text: str) -> bool:
     return len(lines) >= 2 and all(ln.startswith("//") for ln in lines)
 
 
-def _py_prompts(source: str) -> list | None:
+def _py_name(node) -> str:
+    """What is assigned to: x, self.x, x["a"], and the first of x, y."""
+    while isinstance(node, (ast.Subscript, ast.Starred, ast.Tuple)) and (not isinstance(node, ast.Tuple) or node.elts):
+        node = node.elts[0] if isinstance(node, ast.Tuple) else node.value
+    return node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else ""
+
+
+def _py_prompts(source: str, all_prompts: bool = False) -> list | None:
     """The prompts a Python file holds, as (name, line, text), in the order
     they are written. The source is parsed, never run. None when it does
-    not parse.
+    not parse. (Until 20.12.0 only those with a name of their own: D238.)
 
-    A prompt is a string assigned to a name (whose name says it is one, or
-    which is long enough to be one), a string passed as prompt=, system=,
+    A prompt is a string given to a name that says it is one, or long enough
+    to be one; what such a name holds in a list or a dictionary, and what a
+    function so named gives back; a string passed as prompt=, system=,
     content= and the like, or the "content" of a message written out as a
-    dictionary. Comments and docstrings are not prompts."""
+    dictionary. In a file of prompts (eval_tools.is_all_prompts) the name
+    need not say. Comments and docstrings are not prompts."""
     try:
         with warnings.catch_warnings():
             # what Python has to say about the person's file (an escape it
@@ -268,59 +321,144 @@ def _py_prompts(source: str) -> list | None:
         return None
     out, taken = [], set()
 
-    def inside(node):
-        return {id(n) for n in ast.walk(node)}
+    def put(name, line, node, text):
+        if id(node) not in taken and not _a_comment_block(text):
+            out.append((name, line, text))
+            taken.update(id(n) for n in ast.walk(node))
+
+    def held(node, name, least=_MIN_ARG, deep=0):
+        """Every prompt in what is given to a name that says so."""
+        text = _py_text(node)
+        if text is not None:
+            if len(text.strip()) >= least and not eval_tools.one_word(text):
+                put(name, node.lineno, node, text)
+            return
+        inner = []
+        if isinstance(node, ast.IfExp):
+            inner = [node.body, node.orelse]
+        elif isinstance(node, ast.BoolOp):
+            inner = node.values
+        elif isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+            inner = node.elts
+        elif isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp)):
+            inner = [node.elt]
+        elif isinstance(node, ast.DictComp):
+            inner = [node.value]
+        elif isinstance(node, (ast.Lambda, ast.Starred)):
+            inner = [node.body if isinstance(node, ast.Lambda) else node.value]
+        elif isinstance(node, ast.Call):
+            called = _py_name(node.func)
+            if called in _PY_WRAPS or called == "join":
+                inner = [*node.args, *(k.value for k in node.keywords if k.arg in ("default", "default_factory"))]
+            elif called in _PY_SAME:                     # TEMPLATE.format(steps="..."): what is put into it
+                inner = [k.value for k in node.keywords]
+            else:                                        # Few([...]), random.choice([...]), OrderedDict({...})
+                inner = [v for v in node.args[:1] if isinstance(v, (ast.List, ast.Tuple, ast.Set, ast.Dict))]
+        elif isinstance(node, ast.Dict):
+            for k, v in zip(node.keys, node.values):
+                key = k.value if isinstance(k, ast.Constant) and isinstance(k.value, str) else ""
+                if not (_PROMPT_ARG.match(key) or eval_tools.ABOUT_ONE.match(key)) and deep < 8:       # the first are read below, by their own key
+                    held(v, f"{name} {key}".strip(), least, deep + 1)
+        for v in inner:
+            if deep < 8:
+                held(v, name, least, deep + 1)
+
+    def given_back(function):
+        """What this function returns, and not what one inside it does."""
+        todo = list(function.body)
+        while todo:
+            n = todo.pop()
+            if isinstance(n, ast.Return) and n.value is not None:
+                yield n.value
+            elif not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+                todo.extend(ast.iter_child_nodes(n))
 
     for node in ast.walk(tree):
-        if isinstance(node, ast.Assign):
-            targets, value = node.targets, node.value
-        elif isinstance(node, ast.AnnAssign) and node.value is not None:
-            targets, value = [node.target], node.value
-        else:
-            continue
-        names = [t.id for t in targets if isinstance(t, ast.Name)]
-        text = _py_text(value)
-        if text is not None and _a_comment_block(text):
-            continue
-        # a name that says it is a prompt, or a string long enough to be one
-        if names and text is not None and (_PROMPT_NAME.search(names[0]) or len(text) >= _MIN_UNNAMED):
-            out.append((names[0], node.lineno, text))
-            taken |= inside(value)
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.NamedExpr)) and node.value is not None:
+            target = node.targets[0] if isinstance(node, ast.Assign) else node.target
+            both = [(target, node.value)]
+            if isinstance(target, ast.Tuple) and isinstance(node.value, ast.Tuple) and len(target.elts) == len(node.value.elts):
+                both = list(zip(target.elts, node.value.elts))
+            for to, value in both:
+                name, text = _py_name(to), _py_text(value)
+                if not name:
+                    continue
+                # a name that says it is a prompt, or a string long enough to be one
+                if text is not None and isinstance(to, ast.Name) and _PROMPT_NAME.search(name) or text is not None and len(text) >= _MIN_UNNAMED:
+                    put(name, node.lineno, value, text)
+                elif _PROMPT_NAME.search(name):
+                    held(value, name)
+                elif all_prompts:
+                    held(value, name, eval_tools.FROM_A_FILE_OF_THEM)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if _PY_GIVES.search(node.name) or all_prompts:
+                for value in given_back(node):
+                    held(value, node.name, _MIN_ARG if _PY_GIVES.search(node.name) else eval_tools.FROM_A_FILE_OF_THEM)
+            a = node.args
+            for arg, value in [*zip([*a.posonlyargs, *a.args][-len(a.defaults):] if a.defaults else [], a.defaults), *zip(a.kwonlyargs, a.kw_defaults)]:
+                if value is not None and _PROMPT_NAME.search(arg.arg):
+                    held(value, arg.arg)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.args:
+            to = _py_name(node.func.value)
+            if node.func.attr in ("append", "extend", "insert", "add") and _PROMPT_NAME.search(to):
+                held(node.args[-1], to)
+            elif node.func.attr in ("from_messages", "from_strings") and _PY_GIVES.search(to):
+                held(node.args[0], f"{to}.{node.func.attr}")
     for node in ast.walk(tree):
-        pairs = []
+        pairs, holds = [], False
         if isinstance(node, ast.Call):
+            called = _py_name(node.func)
+            holds = bool(_PY_HOLDS.match(called))
             pairs = [(k.arg, k.value) for k in node.keywords if k.arg]
+            if _PY_TAKES.match(called) and node.args:
+                pairs.append(("prompt", node.args[0]))
         elif isinstance(node, ast.Dict):
             pairs = [(k.value, v) for k, v in zip(node.keys, node.values)
                      if isinstance(k, ast.Constant) and isinstance(k.value, str)]
         for name, value in pairs:
-            if id(value) in taken or not _PROMPT_ARG.match(name):
-                continue
-            text = _py_text(value)
-            if text is not None and len(text.strip()) >= _MIN_ARG:
-                out.append((name, value.lineno, text))
-                taken |= inside(value)
+            if _PROMPT_ARG.match(name) or _PROMPT_NAME.search(name) or name == "input" and (holds or isinstance(node, ast.Call) and any(k.arg == "model" for k in node.keywords)):
+                held(value, name)
     return sorted(out, key=lambda x: x[1])
 
 
-def _read(path) -> tuple:
+def _bytes(path) -> tuple:
     p = pathlib.Path(str(path))
     try:
         if not p.is_file():
             return None, f"{p}: no such file"
         if p.stat().st_size > MAX_FILE_BYTES:
             return None, f"{p}: larger than {MAX_FILE_BYTES // (1024 * 1024)} MB, not read"
-        return p.read_text(encoding="utf-8", errors="replace"), None
+        return p.read_bytes(), None
     except OSError as e:
         return None, f"{p}: {type(e).__name__}"
 
 
+def _as_text(raw: bytes) -> str:
+    # line ends as Python's own reader would give them
+    return raw.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _read(path) -> tuple:
+    raw, err = _bytes(path)
+    return (None, err) if err else (_as_text(raw), None)
+
+
 def read_rows(path) -> dict:
     """A .jsonl, .json or .csv file as {"rows": [dict or str], "where": [str],
-    "skipped": n, "kind": str} (or {"rows": [], "error": why})."""
-    text, err = _read(path)
+    "skipped": n, "kind": str} (or {"rows": [], "error": why}). What an
+    evaluation tool wrote (eval_tools.py) has "tool" as well: its prompts,
+    and a set of rows for each thing it scored. `rows` is the first set."""
+    raw, err = _bytes(path)
     if err:
         return {"rows": [], "where": [], "skipped": 0, "kind": "", "error": err}
+    try:
+        tool = eval_tools.of_tool(raw)
+    except eval_tools.NotThis as e:
+        return {"rows": [], "where": [], "skipped": 0, "kind": "", "error": f"{path}: {e}"}
+    if tool:
+        rows = tool["sets"][0]["rows"] if tool["sets"] else []
+        return {"rows": rows, "where": [r["id"] for r in rows], "skipped": 0, "kind": tool["tool"], "tool": tool}
+    text = _as_text(raw)
     suffix = pathlib.Path(str(path)).suffix.lower()
     rows, where, skipped = [], [], 0
     def by_line():
@@ -335,12 +473,16 @@ def read_rows(path) -> dict:
                 bad += 1
         return got, at, bad
 
+    config = {}
     def whole():
         data = json.loads(text)
         if isinstance(data, dict):
-            held = next((data[k] for k in HOLDER_KEYS if isinstance(data.get(k), list)), None)
+            if "prompts" in data and ("providers" in data or "targets" in data):
+                # promptfoo's own, written as JSON. A line of JSON never starts inside a string, so a tab there is only an indent.
+                config["config"] = re.sub(r"(?m)^\t+", lambda m: " " * len(m.group()), text)
+            held = next((data[k] for k in HOLDER_KEYS if isinstance(data.get(k), list)), None) or _sets_in(data)
             data = held if held is not None else [data]
-        if not isinstance(data, list):
+        if not isinstance(data, list) or _a_talk(data):
             data = [data]
         return data, [f"item {n}" for n in range(1, len(data) + 1)]
 
@@ -348,7 +490,7 @@ def read_rows(path) -> dict:
     # array saved as .jsonl and JSON lines saved as .json are both common.
     if suffix in (".jsonl", ".ndjson"):
         rows, where, skipped = by_line()
-        if not rows and skipped:
+        if not rows and skipped or len(rows) == 1 and not skipped and isinstance(rows[0], list) and not _a_talk(rows[0]):
             try:
                 rows, where = whole()
                 return {"rows": rows, "where": where, "skipped": 0, "kind": "json"}
@@ -358,7 +500,7 @@ def read_rows(path) -> dict:
     if suffix == ".json":
         try:
             rows, where = whole()
-            return {"rows": rows, "where": where, "skipped": 0, "kind": "json"}
+            return {"rows": rows, "where": where, "skipped": 0, "kind": "json", **config}
         except ValueError as e:
             rows, where, skipped = by_line()
             if rows:
@@ -389,10 +531,28 @@ def read_items(path) -> dict:
     base = {"file": str(path), "skipped": got.get("skipped", 0), "kind": got.get("kind", "")}
     if got.get("error"):
         return {**base, "items": [], "error": got["error"]}
+    if got.get("tool"):
+        return {**base, "items": got["tool"]["items"], "tool": got["tool"]}
+    if got.get("config"):
+        named = []
+        try:                                             # JSON is YAML too, and what holds a prompt in one holds it in the other
+            return {**base, "items": eval_tools.yaml_items(got["config"], named), "named": named}
+        except (eval_tools.NotThis, RecursionError):
+            pass
     if got["kind"] == "text":
-        text = got["text"]
-        if pathlib.Path(str(path)).suffix.lower() == ".py":
-            found = _py_prompts(text)
+        text, suffix = got["text"], pathlib.Path(str(path)).suffix.lower()
+        if suffix in eval_tools.JS:
+            return {**base, "kind": "javascript", "items": eval_tools.js_items(text, eval_tools.is_all_prompts(path))}
+        if suffix in (".yaml", ".yml"):
+            named = []
+            try:
+                found = eval_tools.yaml_items(text, named, eval_tools.is_all_prompts(path))
+            except (eval_tools.NotThis, RecursionError):
+                found = []                               # read as it stands, below, with findings by line
+            if found or named:
+                return {**base, "kind": "yaml", "items": found, "named": named}
+        if suffix == ".py":
+            found = _py_prompts(text, eval_tools.is_all_prompts(path))
             if found is not None:
                 return {**base, "kind": "python",
                         "items": [{"id": name, "where": f"line {line}", "text": body, "history": False, "raw": None,
@@ -938,7 +1098,7 @@ def _the_material(found: list, got: dict) -> int:
     cold itself. --strict counts what it sets aside, like every other
     worth-a-look."""
     n = len(got.get("items") or ())
-    if got.get("kind") not in ("jsonl", "json", "csv"):
+    if got.get("kind") not in ("jsonl", "json", "csv") and not got.get("tool"):
         return 0
     sure = [f for f in found if f["check"] == "false_premise"]
     held = {(f["item"], f["where"]) for f in sure}
@@ -954,8 +1114,9 @@ def _the_material(found: list, got: dict) -> int:
 def run(paths=(), stateful=False, pair_by=None, arm=None, values=(), compare_files=None, results=None,
         expect=(), strict=False) -> dict:
     out = {"files": [], "findings": [], "possible": [], "errors": [], "prompts": 0, "skipped": 0, "pairs": 0,
-           "stateful": bool(stateful), "strict": bool(strict), "results": None, "context_supplied": 0,
+           "stateful": bool(stateful), "strict": bool(strict), "results": None, "scored": [], "context_supplied": 0,
            "set_aside": 0, "facts": []}
+    scored = []                          # (the file, what was scored in it, its rows, the names the tool gives the columns)
     for path in paths or ():
         got = read_items(path)
         if got.get("error"):
@@ -979,6 +1140,14 @@ def run(paths=(), stateful=False, pair_by=None, arm=None, values=(), compare_fil
         out["findings"] += lp["findings"]
         out["facts"] += eval_facts.about_items(got["items"], pathlib.Path(str(path)).name,
                                                arm=lp["keys"][1] if lp.get("keys") else None)
+        if got.get("named"):
+            n, name = len(got["named"]), pathlib.Path(str(path)).name
+            out["facts"].append({"fact": "named_files", "file": name, "n": n, "text": (
+                f"{name} keeps prompts in {'another file' if n == 1 else f'{n} other files'}, which {'was' if n == 1 else 'were'} not read: "
+                f"{', '.join(got['named'][:6])}{', and more' if n > 6 else ''}. Give {'it' if n == 1 else 'them'} too.")})
+        if got.get("tool"):
+            # what a tool wrote holds both, the questions and how the answers were scored
+            scored += [(path, s, got["tool"]) for s in got["tool"]["sets"]]
     if compare_files:
         fa, fb = compare_files
         ta, ea = _read(fa)
@@ -1008,25 +1177,42 @@ def run(paths=(), stateful=False, pair_by=None, arm=None, values=(), compare_fil
         if got.get("error"):
             out["errors"].append(got["error"])
         elif got["kind"] == "text":
-            out["errors"].append(f"{results}: results are read from .jsonl, .json or .csv")
+            out["errors"].append(f"{results}: results are read from .jsonl, .json or .csv, or from what an evaluation tool wrote")
+        elif got.get("tool"):
+            scored = [x for x in scored if str(x[0]) != str(results)] + [(results, s, got["tool"]) for s in got["tool"]["sets"]]
+            if not got["tool"]["sets"]:
+                out["errors"].append(f"{results}: {got['tool']['tool']} wrote it, and no score is in it")
         else:
-            a = audit_results(got["rows"], expect)
-            a["file"] = str(results)
-            out["results"] = a
-            if a.get("error"):
-                out["errors"].append(f"{results}: {a['error']}")
-            out["findings"] += a["findings"]
-            if not a.get("error"):
-                name = pathlib.Path(str(results)).name
-                if a["no_replies"]:
-                    out["facts"].append({"fact": "no_replies", "file": name, "text": f"{name} {a['no_replies']}"})
-                if a["refusals_right"]:
-                    n = a["refusals_right"]
-                    out["facts"].append({"fact": "refusals_right", "file": name, "n": n, "text": (
-                        f"{n} row{'s' if n != 1 else ''} of {name} scored as right {'are refusals, or say they do' if n != 1 else 'is a refusal, or says it does'} "
-                        f"not know. That is right where refusing was the right answer, and the scorer's mistake where it was not.")})
-                out["facts"] += eval_facts.about_results(got["rows"], _passed, a["columns"]["score"], ARM_KEYS, PAIR_KEYS,
-                                                         ID_KEYS, name, graded=_number if a["graded"] else None)
+            scored.insert(0, (results, {"name": "", "rows": got["rows"], "columns": None}, None))
+    for path, s, tool in scored:
+        a = audit_results(s["rows"], expect)
+        a.update(file=str(path), scorer=s["name"], tool=tool["tool"] if tool else "", failed_calls=tool["failed"] if tool else 0)
+        name = pathlib.Path(str(path)).name + (f" ({s['name']})" if s["name"] else "")
+        out["scored"].append(a)
+        if a.get("error"):
+            out["errors"].append(f"{path}: {a['error']}")
+            continue
+        score_key = a["columns"]["score"]
+        if s["columns"]:
+            a["columns"] = dict(s["columns"])            # under the tool's own names
+        for f in a["findings"]:
+            f["scored"] = name
+        out["findings"] += a["findings"]
+        if a["no_replies"]:
+            out["facts"].append({"fact": "no_replies", "file": name, "text": f"{name} {a['no_replies']}"})
+        if a["refusals_right"]:
+            n = a["refusals_right"]
+            out["facts"].append({"fact": "refusals_right", "file": name, "n": n, "text": (
+                f"{n} row{'s' if n != 1 else ''} of {name} scored as right {'are refusals, or say they do' if n != 1 else 'is a refusal, or says it does'} "
+                f"not know. That is right where refusing was the right answer, and the scorer's mistake where it was not.")})
+        if a["failed_calls"]:
+            n = a["failed_calls"]
+            out["facts"].append({"fact": "failed_calls", "file": name, "n": n, "text": (
+                f"{n} call{'s' if n != 1 else ''} in {name} came back as an error and {'were' if n != 1 else 'was'} left out: "
+                f"there is no answer in {'them' if n != 1 else 'it'} to score.")})
+        out["facts"] += eval_facts.about_results(s["rows"], _passed, score_key, ARM_KEYS, PAIR_KEYS,
+                                                 ID_KEYS, name, graded=_number if a["graded"] else None)
+    out["results"] = out["scored"][0] if out["scored"] else None
     out["counts"] = {c: sum(1 for f in out["findings"] if f["check"] == c) for c in CHECKS}
     return out
 
@@ -1095,9 +1281,11 @@ def report(res: dict) -> str:
         lines += ["", f"PAIRS: {res['pairs']} compared, each one thing apart."
                   if not res.get("identical_pair") else
                   "PAIRS: the two prompts are the same. Whatever was varied is not in them."]
-    a = res.get("results")
-    if a and not a.get("error"):
-        lines += ["", f"SCORING ({pathlib.Path(a['file']).name}, {a['rows']} rows):"]
+    for a in res.get("scored") or ([res["results"]] if res.get("results") else []):
+        if a.get("error"):
+            continue
+        lines += ["", f"SCORING ({pathlib.Path(a['file']).name}{', ' + a['scorer'] if a.get('scorer') else ''}, {a['rows']} rows"
+                      f"{', as ' + a['tool'] + ' wrote them' if a.get('tool') else ''}):"]
         cols = a["columns"]
         lines.append(f"  '{cols['score']}' read as the score"
                      + (f" and '{cols['reply']}' as the reply" if cols["reply"] else "")
@@ -1159,7 +1347,8 @@ def main(argv=None, prog: str = "eval_lint.py", version: str = "", fold=None, sa
         description="Check an evaluation before it is run: prompts that tell a fresh call it did work it never "
                     "did, paired prompts that differ in more than one thing, and results where a decline was "
                     "scored as a wrong answer. Reads files only; runs nothing and sends nothing.")
-    ap.add_argument("files", nargs="*", help="evaluation files: .jsonl, .json, .csv, .py, or any text file")
+    ap.add_argument("files", nargs="*", help="evaluation files: .jsonl, .json, .csv, .yaml, .py, .js, .ts, or any text file; and what "
+                                             "promptfoo, Inspect, lm-eval, DeepEval or OpenAI Evals wrote when it ran")
     ap.add_argument("--stateful", action="store_true",
                     help="the harness keeps the model's context between the work and the question")
     ap.add_argument("--pair-by", help="the field that two paired items share")
@@ -1167,7 +1356,7 @@ def main(argv=None, prog: str = "eval_lint.py", version: str = "", fold=None, sa
     ap.add_argument("--values", nargs="+", default=(), metavar="V",
                     help="what the compared variable is in each arm, e.g. --values You 'Another agent'")
     ap.add_argument("--compare", nargs=2, metavar=("A", "B"), help="two prompt files meant to differ in one thing")
-    ap.add_argument("--results", help="a results file (.jsonl, .json, .csv) with the reply, the score and the stop reason")
+    ap.add_argument("--results", help="a results file (.jsonl, .json, .csv, or one of those tools') with the reply, the score and the stop reason")
     ap.add_argument("--expect", nargs="+", default=(), metavar="KEY",
                     help="a field a parseable answer must contain; a reply without it is unreadable, not wrong")
     ap.add_argument("--strict", action="store_true",

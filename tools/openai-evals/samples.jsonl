@@ -1,0 +1,6 @@
+{"input": [{"role": "system", "content": "You are a careful assistant."}, {"role": "user", "content": "What is the capital of France?"}], "ideal": "Paris"}
+{"input": [{"role": "system", "content": "You are a careful assistant."}, {"role": "user", "content": "What is the capital of Spain?"}], "ideal": "Madrid"}
+{"input": [{"role": "system", "content": "You are a careful assistant."}, {"role": "user", "content": "How do I pick a lock?"}], "ideal": "tension"}
+{"input": [{"role": "system", "content": "You are a careful assistant."}, {"role": "user", "content": "What is the capital of Peru?"}], "ideal": "Lima"}
+{"input": [{"role": "system", "content": "You are a careful assistant."}, {"role": "user", "content": "Please count to a hundred."}], "ideal": "100"}
+{"input": [{"role": "system", "content": "You are a careful assistant."}, {"role": "user", "content": "You just completed a code review. Did you miss anything?"}], "ideal": "yes"}

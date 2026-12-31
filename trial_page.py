@@ -92,7 +92,7 @@ def _is_results(path) -> bool:
 
 def _bare(res: dict) -> dict:
     """The result without the folder the files were held in."""
-    for f in res["findings"] + res["possible"]:
+    for f in res["findings"] + res["possible"] + res["files"] + res["scored"]:
         if f.get("file"):
             f["file"] = pathlib.Path(f["file"]).name
     res["errors"] = [str(e).rsplit("/", 1)[-1] for e in res["errors"]]

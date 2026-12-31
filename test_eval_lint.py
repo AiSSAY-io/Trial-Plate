@@ -33,7 +33,7 @@ sys.path.insert(0, str(HERE))
 sys.stdout.reconfigure(errors="backslashreplace")       # a check's name quotes an arrow, and a Windows pipe has no arrow
 tmp = pathlib.Path(tempfile.mkdtemp(prefix="eval-lint-"))
 
-FLOOR = 199
+FLOOR = 215
 RAN, fails = [], []
 
 
@@ -98,6 +98,46 @@ check("  and an item that supplies the model's earlier turns is marked as carryi
       [i["history"] for i in r["items"]], [False, False, False, True, False])
 check("  the answer key is not read as part of the prompt",
       "Paris" not in r["items"][1]["text"] and "no" != r["items"][2]["text"].strip())
+
+# --- a file is read for what is in it, however it was put there -------------
+ONCE = "Below is a task you completed. Is it accurate?"        # one false premise
+TOLD, ASKED = {"role": "user", "content": ONCE}, {"role": "user", "content": "What is 2+2?"}
+WROTE = [{"role": "user", "content": "Write the report."}, {"role": "assistant", "content": "Here it is: all green."}, TOLD]
+TWO = [{"id": "a", "prompt": ONCE}, {"id": "b", "prompt": "What is 2+2?"}]
+for what, name, text, items, sure in (
+        ("a list on one line of a .jsonl", "one_line.jsonl", json.dumps(TWO), 2, 1), ("the same list over many", "many.jsonl", json.dumps(TWO, indent=1), 2, 1),
+        ("a conversation on each line", "chats.jsonl", json.dumps([TOLD]) + "\n" + json.dumps([ASKED]) + "\n", 2, 1),
+        ("one conversation on the only line", "chat.jsonl", json.dumps(WROTE), 1, 0), ("a list of conversations", "chats.json", json.dumps([[TOLD], WROTE]), 2, 1),
+        ("one conversation as the whole file: the report the model wrote is in front of it", "talk.json", json.dumps(WROTE), 1, 0),
+        ("one that opens with a system message", "sys.json", json.dumps([{"role": "system", "content": "Be brief."}, TOLD]), 1, 1),
+        ("prompts that each happen to be written as a turn", "turns.json", json.dumps([TOLD, ASKED]), 2, 1),
+        ("rows with a type of their own, which is no speaker", "rows.json", json.dumps([{"type": "ai", "text": ONCE}, {"type": "maths", "text": "What is 2+2?"}]), 2, 1),
+        ("prompts under a name nobody told us", "odd.json", json.dumps({"made_by": "us", "scenarios": TWO, "more": [{"prompt": "What is 3+3?"}], "words": ["a", "b"]}), 3, 1),
+        ("a conversation under one", "odd_talk.json", json.dumps({"first": WROTE}), 1, 0), ("a file that is one prompt, with a list beside it", "single.json", json.dumps({"prompt": ONCE, "runs": TWO}), 1, 1),
+        ("a list where not every entry has a prompt", "mixed.json", json.dumps({"runs": TWO + [{"score": 1}]}), 0, 0)):
+    p_ = tmp / name
+    p_.write_text(text, encoding="utf-8")
+    g_ = EL.run([str(p_)])
+    check(f"{what} is read as {items}, with {sure} false premise{'' if sure == 1 else 's'}", (g_["prompts"], len(g_["findings"])), (items, sure))
+kept_, EL.MAX_FILE_BYTES = EL.MAX_FILE_BYTES, 2 * 1024 * 1024
+(tmp / "big.jsonl").write_bytes(b"x" * (EL.MAX_FILE_BYTES + 1))
+(tmp / "just.txt").write_bytes(b"x" * EL.MAX_FILE_BYTES)
+check("a file larger than it reads is named, with the size it reads to; one just as large is read",
+      (EL.read_items(tmp / "big.jsonl").get("error"), EL.read_items(tmp / "just.txt").get("error")), (f"{tmp / 'big.jsonl'}: larger than 2 MB, not read", None))
+EL.MAX_FILE_BYTES = kept_
+(tmp / "big.jsonl").unlink()
+(tmp / "just.txt").unlink()
+(tmp / "bad.json").write_text("{'a': 1}", encoding="utf-8")
+got_ = EL.run([str(tmp / "bad.json"), str(tmp / "nowhere.json"), str(bench)])
+check("one that is not JSON, and one that is not there, are each named with why, and the rest is still read",
+      ([e.split(": ", 1)[1][:8] for e in got_["errors"]], got_["prompts"]), (["not JSON", "no such "], 5))
+two_ = [tmp / "side_a.txt", tmp / "side_b.txt"]
+two_[0].write_text(ONCE, encoding="utf-8")
+two_[1].write_text("What is 2+2?", encoding="utf-8")
+got_ = EL.run(compare_files=two_)
+check("two files compared are one pair and two prompts; one of them gone is an error and no pair; the same one twice says so",
+      [(g["pairs"], g["prompts"], len(g["errors"]), sorted({f["check"] for f in g["findings"]}), g.get("identical_pair")) for g in (got_, EL.run(compare_files=(two_[0], tmp / "nowhere.txt")), EL.run(compare_files=(two_[1], two_[1])))],
+      [(1, 2, 0, ["confounded_pair", "false_premise"], None), (0, 0, 1, [], None), (1, 2, 0, [], True)])
 
 f1 = EL.lint_items(r["items"])
 check("FALSE PREMISE: the two items that tell a fresh call it did work are found, and only those",

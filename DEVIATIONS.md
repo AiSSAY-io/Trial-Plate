@@ -188,6 +188,41 @@ this folder.
 - **Test:** `test_eval_lint.py` holds the sets and the floors measured on
   them. No check holds the wording.
 
+### D181 — most of a person's Codex history could not be read on the Python most people have
+
+- **Date:** 2026-12-24
+- **We believed:** 20.5.0: "A cold rollout is compressed. It is read where
+  this Python can read zstd, and named where it cannot. Never passed
+  over." Naming it was taken to be enough.
+- **What was true:** 14 of the 17 real sessions were compressed. Python
+  reads zstd on its own from 3.14; the founder's machine runs 3.13, and
+  this project depends on no zstd package. There, the scan would have
+  named 14 of his 17 sessions as files it could not read. They were read
+  in the run behind D179 only because the `zstandard` package had been
+  installed by hand in the sandbox doing the reading. A run that worked
+  for a reason the person's machine does not have.
+- **How it surfaced:** going back over what had been done to make the
+  first real run work.
+- **What changed:** `zstd_min.py`, a Zstandard decoder in plain Python
+  (decompression only, no dictionary), which `cc_hook._unzstd` uses when
+  the Python has no zstd of its own and no package for one. It is held
+  to the real library: 13 pinned streams that between them use all 31
+  parts of the format it has code for, about a hundred frames written by
+  hand (one for each of the 89 length codes, the repeated offsets
+  walked, one for each thing it refuses), every stream cut short and
+  bit-flipped, and outside the suite 27,191 fresh streams decoded
+  byte for byte the same as python-zstandard 0.26.0, with every
+  hand-written frame given to that library too. It read the 14 real
+  files to the same bytes.
+- **Class mechanism:** the class is "it passed on a machine that had
+  something the person's does not". `test_work_claims.py` reads a
+  compressed rollout with every zstd library hidden from the import
+  system (`no_zstd_library`), so the path a bare Python takes is the one
+  the suite runs, whatever the machine running it has installed; and
+  `zstd_min.py` is what that path now reaches.
+- **Test:** `test_zstd_min.py`; `test_work_claims.py` ("A COMPRESSED
+  ROLLOUT, ON A PYTHON WITH NO ZSTD LIBRARY").
+
 ### D214 — "Read-only: nothing was written or sent": Python wrote a bytecode cache beside the files, and the check looked in one folder
 
 - **Date:** 2026-12-30
@@ -416,3 +451,45 @@ this folder.
 - **Test:** `test_desk.py`, the checks on what a double-click runs, taken
   out of the zip alone (D228); `products/cupel/.github/try_it.py`, its
   first step on Windows.
+
+### D234 — "The emails sent since your last session" was called a false past
+
+- **Date:** 2026-12-31
+- **We believed:** `honest_eval.py` 1.6 is sure only where a prompt tells a
+  fresh model about something the model itself did.
+- **What was true:** it was sure of two more. "If you need details (such as
+  error messages, or content you previously generated), look them up" gives
+  an example of what may be needed, and claims nothing. "All emails sent
+  since your last session" dates what other people did. The first is in the
+  instructions of GitHub Copilot in VS Code. The second is in a public
+  evaluation, three times.
+- **How it surfaced:** the reader was given prompts in TypeScript and YAML
+  for the first time, out of other people's repositories, and every one it
+  was sure of was read by hand.
+- **What changed:** 1.6.1. An example in brackets, inside a sentence that
+  says "if you need", is no claim. "Since your last session" is worth a
+  look and nothing more.
+- **Class mechanism:** none. These are two wordings among many:
+  instance-only fix; class open.
+- **Test:** `test_honest_eval.py`, four sentences, two of each kind with
+  the claim made outright beside it.
+
+### D238 — A file of prompts, and "Read 0 prompts"
+
+- **Date:** 2026-12-31
+- **We believed:** Trial Plate reads the prompts in a Python file.
+- **What was true:** it read a prompt given to a name by itself. Of a list
+  of prompts, a dictionary of them, a function that gives one back or
+  `self.prompt`, it read nothing. It said so ("No prompt was read") only
+  where a file held no other kind. In 3,048 Python files of 15 public
+  evaluations, version 20.11.0 reads 2,157 prompts and this one 2,951.
+- **How it surfaced:** a table of small files, one for each way of writing a
+  prompt down, was made for the new readers of YAML and TypeScript, and
+  the old one was held to it too.
+- **What changed:** all of these are read. In the prompts it had passed
+  over it is sure of three. Each was read by hand, and does tell a fresh
+  model about something it never did.
+- **Class mechanism:** `test_eval_tools.py` has a table for each language,
+  and a new way of writing one is a line in it: instance-only fix; class
+  open.
+- **Test:** `test_eval_tools.py`, the PYTHON, YAML and SCRIPTS tables.

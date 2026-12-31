@@ -1,0 +1,122 @@
+{
+  "results": {
+    "questions": {
+      "name": "questions",
+      "alias": "questions",
+      "sample_len": 6,
+      "exact_match,none": 0.16666666666666666,
+      "exact_match_stderr,none": 0.16666666666666669
+    }
+  },
+  "group_subtasks": {},
+  "configs": {
+    "questions": {
+      "task": "questions",
+      "dataset_path": "json",
+      "dataset_kwargs": {
+        "data_files": {
+          "test": "/home/sam/evals/lm-eval/data.jsonl"
+        }
+      },
+      "test_split": "test",
+      "doc_to_text": "Question: {{question}}\nAnswer:",
+      "doc_to_target": "{{answer}}",
+      "unsafe_code": false,
+      "description": "You are a careful assistant.\n\n",
+      "target_delimiter": " ",
+      "fewshot_delimiter": "\n\n",
+      "fewshot_config": {
+        "sampler": "default",
+        "split": null,
+        "process_docs": null,
+        "fewshot_indices": null,
+        "samples": null,
+        "doc_to_text": "Question: {{question}}\nAnswer:",
+        "doc_to_choice": null,
+        "doc_to_target": "{{answer}}",
+        "gen_prefix": null,
+        "fewshot_delimiter": "\n\n",
+        "target_delimiter": " "
+      },
+      "num_fewshot": 0,
+      "metric_list": [
+        {
+          "metric": "exact_match",
+          "aggregation": "mean",
+          "higher_is_better": true
+        }
+      ],
+      "output_type": "generate_until",
+      "generation_kwargs": {
+        "until": [
+          "\n"
+        ],
+        "max_gen_toks": 32
+      },
+      "repeats": 1,
+      "should_decontaminate": false,
+      "metadata": {
+        "model": "stand-in",
+        "base_url": "http://127.0.0.1:8900/v1/chat/completions",
+        "num_concurrent": 1,
+        "tokenized_requests": false,
+        "config_source": "tasks/questions.yaml"
+      }
+    }
+  },
+  "versions": {
+    "questions": "Yaml"
+  },
+  "n-shot": {
+    "questions": 0
+  },
+  "higher_is_better": {
+    "questions": {
+      "exact_match": true
+    }
+  },
+  "n-samples": {
+    "questions": {
+      "original": 6,
+      "effective": 6
+    }
+  },
+  "config": {
+    "model": "local-chat-completions",
+    "model_args": {
+      "model": "stand-in",
+      "base_url": "http://127.0.0.1:8900/v1/chat/completions",
+      "num_concurrent": 1,
+      "tokenized_requests": false
+    },
+    "batch_size": 1,
+    "batch_sizes": [],
+    "device": "cuda:0",
+    "use_cache": null,
+    "limit": null,
+    "bootstrap_iters": 100000,
+    "gen_kwargs": {},
+    "random_seed": 0,
+    "numpy_seed": 1234,
+    "torch_seed": 1234,
+    "fewshot_seed": 1234
+  },
+  "git_hash": null,
+  "date": 1798703979.4090676,
+  "pretty_env_info": "N/A (torch not installed)",
+  "transformers_version": "N/A",
+  "lm_eval_version": "0.4.13",
+  "upper_git_hash": null,
+  "task_hashes": {
+    "questions": "b7ab40b8c3892e9bec762f8d64b3705c05676edcf304af46fb6e9df052c8a303"
+  },
+  "model_source": "local-chat-completions",
+  "model_name": "stand-in",
+  "model_name_sanitized": "stand-in",
+  "system_instruction": null,
+  "system_instruction_sha": null,
+  "fewshot_as_multiturn": true,
+  "chat_template": "",
+  "chat_template_sha": null,
+  "total_evaluation_time_seconds": "7.035592355998233"
+}

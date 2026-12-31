@@ -1,0 +1,19 @@
+{
+  "name": "aissay-trial-plate",
+  "version": "20.12.0",
+  "description": "An AI evaluation read for three ways of being wrong, before a model is asked. This file is for the coding agents whose plugins are JavaScript: OpenCode, Kilo Code and Pi.",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "AiSSAY <hello@aissay.io> (https://aissay.io)",
+  "homepage": "https://aissay.io/tools.html#trial-plate",
+  "repository": "github:AiSSAY-io/Trial-Plate",
+  "type": "module",
+  "main": "./integrations/opencode.js",
+  "keywords": [
+    "pi-package"
+  ],
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
+  }
+}

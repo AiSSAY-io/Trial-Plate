@@ -1,0 +1,8 @@
+questions:
+  id: questions.test.v0
+  description: a few questions
+  metrics: [accuracy]
+questions.test.v0:
+  class: evals.elsuite.basic.includes:Includes
+  args:
+    samples_jsonl: questions/samples.jsonl

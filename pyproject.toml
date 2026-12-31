@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aissay-trial-plate"
-version = "20.11.0"
+version = "20.12.0"
 description = "An AI evaluation read for three ways of being wrong, before a model is asked."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -22,4 +22,4 @@ Source = "https://github.com/AiSSAY-io/Trial-Plate"
 trial-plate = "trial_plate:main"
 
 [tool.setuptools]
-py-modules = ["desk", "eval_facts", "eval_lint", "honest_eval", "local_server", "trial_action", "trial_ci", "trial_page", "trial_plate", "trial_sample"]
+py-modules = ["desk", "eval_facts", "eval_lint", "eval_tools", "honest_eval", "local_server", "trial_action", "trial_ci", "trial_page", "trial_plate", "trial_sample", "zstd_min"]

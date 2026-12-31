@@ -21,6 +21,7 @@ It reads the evaluation's own files and looks for three things:
 
     python3 trial_plate.py prompts.py                      # the prompts in your code
     python3 trial_plate.py bench.jsonl                     # a file of items
+    python3 trial_plate.py results.json                    # what promptfoo, Inspect, lm-eval, DeepEval or OpenAI Evals wrote
     python3 trial_plate.py prompts.py bench.jsonl tasks.csv   # several files, of any kind it reads
     python3 trial_plate.py --compare self.txt other.txt    # two prompts meant to differ in one thing
     python3 trial_plate.py --results results.jsonl         # what was scored as a wrong answer
@@ -33,7 +34,9 @@ between two arms could be luck, how wide the range round a small score is,
 what is in the file twice, and what guessing would score.
 
 Options:
-  FILE ...           evaluation files: .jsonl, .json, .csv, .py, or any text file
+  FILE ...           evaluation files: .jsonl, .json, .csv, .yaml, .py, .js, .ts, or
+                     any text file; and what an evaluation tool wrote when it
+                     ran, which holds the prompts and the scores (eval_tools.py)
   --stateful         your harness keeps the model's context between the work
                      and the question, so "you just completed" is true
   --strict           count the wordings shown as WORTH A LOOK as findings
@@ -46,6 +49,9 @@ Options:
   --json             print the result as JSON instead of the report
   --markdown         print it as a page of Markdown (a GitHub job's summary)
   --github           print it as notes on the lines of a pull request
+  --sarif            print it as SARIF 2.1.0, for code scanning or an editor
+  --junit            print it as JUnit's XML, for Jenkins, GitLab, CircleCI
+  --gitlab           print it as GitLab's Code Quality report
   --open             a page in your browser, served by this computer to itself (desk.py)
   --sample           read a small made-up evaluation instead of yours
   --version          which Trial Plate this is
@@ -134,7 +140,10 @@ def terminal_width(stream) -> int:
 MORE = (("--open", "a page in your browser to drop files on"),
         ("--sample", "read a small made-up evaluation instead of yours"),
         ("--markdown", "print the result as Markdown, for a GitHub job's summary"),
-        ("--github", "print the result as notes on the lines of a pull request"))
+        ("--github", "print the result as notes on the lines of a pull request"),
+        ("--sarif", "print the result as SARIF 2.1.0, for code scanning, Azure DevOps or an editor"),
+        ("--junit", "print the result as JUnit's XML, for Jenkins, GitLab, CircleCI or Buildkite"),
+        ("--gitlab", "print the result as GitLab's Code Quality report"))
 
 
 def _for_this_terminal(text: str) -> str:
@@ -161,9 +170,15 @@ def main(argv=None) -> int:
             print("--open starts with an empty page; drop the files on it.", file=sys.stderr)
         return trial_page.make(version(), {"sample": "--sample" in mine}).run()
     say = None
-    if mine & {"--markdown", "--github"}:
+    form = next((f for f in ("--markdown", "--github", "--sarif", "--junit", "--gitlab") if f in mine), "")
+    if form:
         import trial_ci
-        say = trial_ci.markdown if "--markdown" in mine else trial_ci.github
+        say = getattr(trial_ci, form[2:])
+        if form in ("--sarif", "--junit", "--gitlab"):
+            shape = say
+
+            def say(res):
+                return shape(res, version()).rstrip("\n")
 
     def go(args):
         return eval_lint.main(args, prog="trial_plate.py", version=f"Trial Plate {version()}".strip(),

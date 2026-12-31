@@ -4,4 +4,4 @@
   entry: trial-plate
   language: python
   types: [text]
-  files: (^|/)(evals?|prompts?|benchmarks?)/.*\.(jsonl|json|csv|py|txt|md)$
+  files: (^|/)(evals?|prompts?|benchmarks?)/.*\.(jsonl|json|csv|py|txt|md|ya?ml|[cm]?[jt]sx?)$|(^|/)promptfooconfig[^/]*\.ya?ml$|\.prompt\.ya?ml$

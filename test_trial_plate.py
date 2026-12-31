@@ -86,7 +86,7 @@ check("  it names the three things it looks for",
       [w for w in ("did work it never", "differ in more than one thing", "decline was scored as a wrong answer")
        if w not in " ".join(out.split())], [])
 OPTIONS = ("--stateful", "--pair-by", "--arm", "--values", "--compare", "--results", "--expect", "--strict", "--json",
-           "--markdown", "--github", "--open", "--sample", "--version")
+           "--markdown", "--github", "--sarif", "--junit", "--gitlab", "--open", "--sample", "--version")
 check("  and every option it takes", [o for o in OPTIONS if o not in out], [])
 rc, out, err = cli("--no-such-option")
 check("an option it does not have exits 2, with the reason on stderr", (rc, out, "--no-such-option" in err), (2, "", True))
@@ -246,7 +246,8 @@ _parser_ok = []
 for _e in _examples:
     _args = _e.split()
     _files = {"prompts.py": a_txt, "bench.jsonl": bench, "self.txt": a_txt, "other.txt": b_txt,
-              "results.jsonl": results, "tasks.csv": clean}
+              "results.jsonl": results, "results.json": next(p for p in (HERE / "tools", HERE / "products" / "trial-plate" / "tools")
+                                                             if p.is_dir()) / "promptfoo" / "results.json", "tasks.csv": clean}
     _argv = [str(_files.get(x, x)) for x in _args]
     _rc = cli(*_argv)[0]
     _parser_ok.append((_e.strip(), _rc in (0, 1)))

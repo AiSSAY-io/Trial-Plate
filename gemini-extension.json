@@ -1,0 +1,5 @@
+{
+  "name": "trial-plate",
+  "version": "20.12.0",
+  "description": "Reads an AI evaluation for three ways of being wrong, before a model is asked."
+}
