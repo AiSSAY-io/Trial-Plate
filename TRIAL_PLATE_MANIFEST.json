@@ -1,6 +1,6 @@
 {
   "product": "trial-plate",
-  "version": "20.13.0",
+  "version": "20.14.0",
   "entry": "trial_plate.py",
   "modules": [
     "desk",
@@ -9,8 +9,10 @@
     "eval_tools",
     "honest_eval",
     "local_server",
+    "tools_connect",
     "trial_action",
     "trial_ci",
+    "trial_connect",
     "trial_page",
     "trial_plate",
     "trial_sample",
@@ -22,6 +24,8 @@
     "test_eval_lint.py",
     "test_eval_tools.py",
     "test_honest_eval.py",
+    "test_tools_connector.py",
+    "test_trial_connect.py",
     "test_trial_plate.py",
     "test_zstd_min.py"
   ],
@@ -29,6 +33,7 @@
     "VERSION",
     "LICENSE",
     "NOTICES.md",
+    "tools_connector.cjs",
     "DEVIATIONS.md",
     "README.md"
   ],
@@ -45,6 +50,8 @@
     "Start Trial Plate.bat",
     "Start Trial Plate.command",
     "action.yml",
+    "connect.json",
+    "docs/icon-512.png",
     "docs/trial-plate.gif",
     "docs/trial-plate.png",
     "gemini-extension.json",
@@ -68,7 +75,8 @@
     "tools/promptfoo/prompt.txt",
     "tools/promptfoo/promptfooconfig.yaml",
     "tools/promptfoo/results.json",
-    "tools/run.py"
+    "tools/run.py",
+    "Add Trial Plate to Claude.mcpb"
   ],
   "deviations_cited": [
     "D163",
@@ -85,8 +93,10 @@
     "D238"
   ],
   "full_only": {
+    "test_agents.py": "it is about the records Tally reads, the other tool, and asks Tally from a chat through the file the two share; Trial Plate's own is test_trial_connect.py, which is here",
     "test_analysis.py": "it checks AiSSAY's own analysis of agent runs, which uses the reader to tell a decline from a wrong answer; that analysis is not part of Trial Plate",
     "test_study_gate.py": "it holds AiSSAY's own study to the checker, prompt by prompt, and so it needs the study's files, which are not part of Trial Plate",
+    "test_tally_connect.py": "it is about what an assistant can ask of Tally, the other tool, which speaks to an assistant's app through the same file; Trial Plate's own is test_trial_connect.py, which is here",
     "test_tools_release.py": "it is the suite of the builder that makes this folder: it builds the folder and runs the command from inside it, so it cannot be one of the files in it",
     "test_welfare_desk.py": "it checks the welfare layer's own page, which is served by the same small local server as Trial Plate's; that page and the layer under it are not part of Trial Plate",
     "test_work_claims.py": "it is about Tally, the other tool that unpacks these logs, and needs AiSSAY's own store; the unpacking is checked by test_zstd_min.py, which is here"

@@ -1,0 +1,170 @@
+{
+ "server": {
+  "name": "trial-plate",
+  "title": "Trial Plate"
+ },
+ "worker": "trial_connect.py",
+ "about": {
+  "description": "Ask Claude whether a test of an AI model can be believed. Trial Plate checks the test before you trust the score.",
+  "long_description": "You got 71 out of 100 with the new prompt and 64 with the old one. Is it better? Trial Plate does the arithmetic: a gap that size turns up about one time in three with no difference at all.\n\nWith this added, ask Claude things like \"is this gap real?\", \"is anything wrong with this prompt?\", \"do these two prompts differ in only one thing?\" or \"check the evaluation in this folder\". It finds prompts that tell a model something untrue, comparisons that change more than one thing, and refusals scored as wrong answers.\n\nIt needs Python 3.9 or newer, which is free. If this computer has none, Claude will say so and tell you how to get it.\n\nTrial Plate changes nothing, runs nothing it reads, and opens no connection to anything. It reads what you name or paste. What it answers goes to Claude, the way anything you type to Claude does: what it found, and the few lines of the prompt it was in. What looks like a password or a key is taken out first.",
+  "homepage": "https://aissay.io/tools.html#trial-plate",
+  "repository": "https://github.com/AiSSAY-io/Trial-Plate",
+  "license": "AiSSAY Trial Plate Licence (the file trial-plate/LICENSE in this extension)",
+  "keywords": [
+   "trial plate",
+   "aissay",
+   "evaluation",
+   "evals",
+   "benchmark",
+   "prompt",
+   "statistics"
+  ]
+ },
+ "instructions": "Trial Plate tests a test: it checks an evaluation of an AI model before anybody believes the score. Use trial_gap whenever the person holds two scores against each other and asks, or assumes, that one is better: it needs how many were right and how many there were, for both, so ask for the counts if you only have percentages. Use trial_check for one prompt, for a file's text, or for files and folders on their computer by their whole path. Use trial_compare for two prompts meant to differ in one thing. Use trial_page when they would rather drop files on a page of their own. Speak plainly: what is wrong, where, and what to change. A finding is something to read, not a verdict, and a clean answer does not mean the evaluation is right.",
+ "not_ready": "Trial Plate needs Python, and this computer does not have a new enough one yet. It is a free program. Tell the person: 1. Go to https://www.python.org/downloads/ and press the Download button. 2. Open the file it gives you and follow its steps to the end. 3. Come back here and ask again. Nothing has to be started again. (Version 3.9 or newer is what it needs.)",
+ "failed": "Trial Plate could not answer this time. Ask once more. If it says this again, the person can write to hello@aissay.io, or open https://github.com/AiSSAY-io/Trial-Plate/issues.",
+ "too_long": "That took longer than an answer may take, so it was stopped. Name fewer files. trial_page opens Trial Plate's own page, which can take as long as it needs.",
+ "tools": [
+  {
+   "name": "trial_gap",
+   "title": "Is this gap real?",
+   "description": "Say whether the gap between two scores could be luck: 71 of 100 against 64 of 100. Use it whenever the person compares two scores, accuracies, win rates or pass rates and wants to know, or takes it as given, that one is better: two prompts, two models, two versions, an A/B test. It gives how often a gap that size turns up with no difference at all, the range each score really stands for, and how many questions would settle it. If you only have percentages, ask how many questions there were.",
+   "input": {
+    "type": "object",
+    "properties": {
+     "right_a": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many the first got right."
+     },
+     "of_a": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Out of how many."
+     },
+     "right_b": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many the second got right."
+     },
+     "of_b": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Out of how many."
+     },
+     "only_a_right": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Where both answered the same questions: how many only the first got right. With only_b_right it makes the test sharper."
+     },
+     "only_b_right": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "And how many only the second got right."
+     }
+    },
+    "required": [
+     "right_a",
+     "of_a",
+     "right_b",
+     "of_b"
+    ]
+   }
+  },
+  {
+   "name": "trial_check",
+   "title": "Check a prompt or an evaluation",
+   "description": "Read a prompt, or the files of an evaluation of an AI model, for what is wrong with the test itself: a prompt that tells a fresh call it did something it never did (\"the task you just completed\"), two prompts compared that differ in more than one thing, refusals and empty replies scored as wrong answers; and what the scores can and cannot say. Give the text of one prompt, or a file's text with its name, as `text`; or `files`, by their whole paths. It reads .jsonl, .json, .csv, .yaml, .py, .js and .ts, and what promptfoo, Inspect, lm-eval, DeepEval and OpenAI Evals write. Nothing it reads is run or changed.",
+   "input": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "One prompt, whole. Or the whole text of a file the person attached or pasted, with its name in `name`."
+     },
+     "name": {
+      "type": "string",
+      "description": "The name of the file `text` came from, such as bench.jsonl, so that it is read as what it is. Leave it out for a prompt."
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Files or folders on this computer, each by its whole path."
+     },
+     "keeps_context": {
+      "type": "boolean",
+      "description": "true where the same conversation asked the model for the work first, so that \"you just completed\" is so. Ask the person if a finding turns on it."
+     },
+     "sample": {
+      "type": "boolean",
+      "description": "true reads a small made-up evaluation, to show the person what Trial Plate does."
+     }
+    }
+   }
+  },
+  {
+   "name": "trial_compare",
+   "title": "Do two prompts differ in one thing?",
+   "description": "Hold two prompts that are meant to differ in one thing side by side, and list every way in which they differ. If there is more than one, a gap between their results cannot be put down to the one that was meant.",
+   "input": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "type": "string",
+      "description": "The first prompt, whole."
+     },
+     "b": {
+      "type": "string",
+      "description": "The second prompt, whole."
+     }
+    },
+    "required": [
+     "a",
+     "b"
+    ]
+   }
+  },
+  {
+   "name": "trial_page",
+   "title": "Open Trial Plate's page",
+   "description": "Open Trial Plate's own page in the person's browser, on their computer: they can drop files on it, paste a prompt, or put two side by side. Use it when they have files and no path to give, or would rather look for themselves.",
+   "input": {
+    "type": "object",
+    "properties": {
+     "sample": {
+      "type": "boolean",
+      "description": "true opens it on the made-up example."
+     }
+    }
+   }
+  }
+ ],
+ "prompts": [
+  {
+   "name": "is-this-gap-real",
+   "title": "Is this gap real?",
+   "description": "Two scores: could the difference be luck?",
+   "text": "I have two scores and want to know whether one is really better, or whether the gap could be luck. Ask me for the numbers you need, in one short question, and then use Trial Plate."
+  },
+  {
+   "name": "check-a-prompt",
+   "title": "Check a prompt I test a model with",
+   "description": "Does it tell the model something that is not so?",
+   "text": "I want to check a prompt that I test an AI model with. Ask me to paste it, and then use Trial Plate on it. Tell me what is wrong with it and give me the prompt put right."
+  },
+  {
+   "name": "check-an-evaluation",
+   "title": "Check an evaluation before I trust it",
+   "description": "Its prompts, its comparisons and its scores.",
+   "text": "I want to check an evaluation of an AI model before I trust its scores. Ask me where its files are on this computer, or to attach one, and then use Trial Plate. Tell me what to put right, most important first."
+  },
+  {
+   "name": "show-me-an-example",
+   "title": "Show me what Trial Plate does",
+   "description": "A small made-up evaluation with one of each thing wrong.",
+   "text": "Use Trial Plate on its made-up example and show me what it does, in a few plain sentences."
+  }
+ ]
+}

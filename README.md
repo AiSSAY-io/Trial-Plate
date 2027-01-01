@@ -1,4 +1,4 @@
-# Trial Plate — 20.13.0
+# Trial Plate — 20.14.0
 
 An evaluation read for three ways of being wrong, before a model is asked.
 
@@ -34,6 +34,18 @@ the file twice, and what always guessing the same answer would score.
 [What is new](#what-is-new).
 
 ## Start it
+
+**In the Claude app.** Download
+[Add Trial Plate to Claude](https://github.com/AiSSAY-io/Trial-Plate/raw/main/Add%20Trial%20Plate%20to%20Claude.mcpb),
+double-click it and press *Install*. Then ask, in any chat:
+
+> I got 71 out of 100 with the new prompt and 64 with the old one. Is it better?
+>
+> Is anything wrong with this prompt?
+>
+> Check the evaluation in this folder.
+
+[What Claude is told, and what it warns you of first](#in-the-claude-app).
 
 **Click.** [Download Trial Plate](https://github.com/AiSSAY-io/Trial-Plate/archive/refs/heads/main.zip),
 unzip it (on Windows, right-click it and choose *Extract All*), and
@@ -100,7 +112,48 @@ If it finds something for you, a star helps the next person find it. If it is
 wrong, [say so](https://github.com/AiSSAY-io/Trial-Plate/issues/new/choose):
 that helps more.
 
+## In the Claude app
+
+*Add Trial Plate to Claude* is an extension for Claude's app on a Mac or a
+Windows computer. Before it adds one, Claude warns you that it could reach
+anything on your computer, and that Anthropic has not checked who made it.
+Both are true of any extension: it is a small program. This one is the files
+of this folder. It reads what you name or paste, runs none of it, changes
+nothing and opens no connection.
+
+**What Claude is told.** Trial Plate sends nothing. But Claude reads its
+answers, and Claude is not on your computer, so what is in an answer goes
+there the way anything you type to Claude does: what it found, and the few
+lines of the prompt it was in. What looks like a password or a key is taken
+out first. That is a net, and a net has holes. Where an evaluation may not
+leave your computer, use the page or the command: those tell nobody.
+
+**Two scores.** *Is 71 better than 64?* needs no file at all: how many were
+right, and out of how many. The answer says how often a gap that size turns
+up with no difference behind it, and how many questions would settle it.
+
+**A file on a Mac.** A Mac keeps apps out of Desktop, Documents and Downloads
+until you allow it. If Claude says a file there could not be opened, attach
+it in the chat, or ask Claude to open Trial Plate's page and drop it there.
+
+**In another program that takes an MCP server**, such as ChatGPT's desktop
+app, Cursor, VS Code or LM Studio, give it this command, with
+[uv](https://docs.astral.sh/uv/) on the computer:
+
+    uvx --from git+https://github.com/AiSSAY-io/Trial-Plate trial-plate --mcp
+
+Every suite here runs the extension the way Claude's app does, on Windows, a
+Mac and Linux. In those other programs we have not tried it yet, and would
+like to hear how it goes.
+
 ## What is new
+
+31 December 2026, version 20.14:
+
+- **In the Claude app.** One file to double-click, and then you ask in a
+  chat: about a prompt, a folder, or two scores.
+- **Is this gap real?** From four numbers, with how many questions would
+  settle it.
 
 December 2026, since version 20.11:
 
@@ -353,8 +406,10 @@ itself.
 | `eval_tools.py` | evaluations as other tools write them: their results, and prompts in YAML and JavaScript. |
 | `honest_eval.py` | the reader: tell a refusal from a failure, and catch a false premise before it ships. |
 | `local_server.py` | a small server for one computer, that is there at once. |
+| `tools_connect.py` | Tally and Trial Plate, asked from inside an assistant's own app. |
 | `trial_action.py` | what action.yml runs on a pull request. |
 | `trial_ci.py` | the same result, for a pull request. |
+| `trial_connect.py` | what an assistant can ask of Trial Plate. |
 | `trial_page.py` | Trial Plate's page: drop an evaluation on it, or paste a prompt. |
 | `trial_plate.py` | the command: an evaluation read for three ways of being wrong before a model is asked. |
 | `trial_sample.py` | a small made-up evaluation with something wrong in every part of it. |
@@ -364,9 +419,13 @@ itself.
 | `test_eval_lint.py` | the suite: the checker held to what it says, and to what real evaluations say. |
 | `test_eval_tools.py` | Trial Plate and other people's tools: what they write read right, and what it finds in the form they take. |
 | `test_honest_eval.py` | the suite: the reader held to what it says. Standard library only. |
+| `test_tools_connector.py` | the file that adds Tally, or Trial Plate, to Claude. |
+| `test_trial_connect.py` | what an assistant is told when it asks Trial Plate. |
 | `test_trial_plate.py` | the suite: the command, as a stranger meets it. |
 | `test_zstd_min.py` | the plain-Python zstd decoder, held to the real one. |
 | `run_trial_plate_tests.py` | runs every suite here, each on its own |
+| `Add Trial Plate to Claude.mcpb` | Trial Plate for Claude's app, in one file: what it needs of this folder, and nothing else |
+| `connect.json`, `tools_connector.cjs` | what an assistant is told of each tool, and the half of the extension that Claude's app starts |
 | `Start Trial Plate.command`, `Start Trial Plate.bat` | what a double-click runs, on a Mac and on Windows |
 | `action.yml`, `.pre-commit-hooks.yaml` | Trial Plate on a pull request, and before a commit |
 | `.claude-plugin/`, `skills/`, `integrations/`, `package.json`, `gemini-extension.json` | Trial Plate as a plugin, as each coding agent takes it |

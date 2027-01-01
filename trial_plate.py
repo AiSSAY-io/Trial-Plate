@@ -28,6 +28,7 @@ It reads the evaluation's own files and looks for three things:
     python3 trial_plate.py bench.jsonl --json              # the whole result as data
     python3 trial_plate.py --open                          # a page to drop files on, in your browser
     python3 trial_plate.py --sample                        # a made-up evaluation, to see what it does
+    python3 trial_plate.py --mcp                           # for an assistant's own app to ask (trial_connect.py)
 
 And it does the arithmetic on the scores (eval_facts.py): whether a gap
 between two arms could be luck, how wide the range round a small score is,
@@ -138,6 +139,7 @@ def terminal_width(stream) -> int:
 
 
 MORE = (("--open", "a page in your browser to drop files on"),
+        ("--mcp", "alone: speak MCP on standard input and output, for a program with an assistant in it"),
         ("--sample", "read a small made-up evaluation instead of yours"),
         ("--markdown", "print the result as Markdown, for a GitHub job's summary"),
         ("--github", "print the result as notes on the lines of a pull request"),
@@ -162,6 +164,9 @@ def main(argv=None) -> int:
         except (AttributeError, ValueError, OSError):
             pass
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv == ["--mcp"]:
+        import trial_connect
+        return trial_connect.serve()
     mine = {flag for flag, _ in MORE if flag in argv}
     rest = [a for a in argv if a not in mine]
     if "--open" in mine:

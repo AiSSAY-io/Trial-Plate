@@ -35,7 +35,7 @@ from __future__ import annotations
 import math
 import re
 
-__all__ = ["about_items", "about_results", "wilson", "fisher", "mcnemar"]
+__all__ = ["about_items", "about_results", "wilson", "fisher", "mcnemar", "enough"]
 
 ANSWER_KEYS = ("answer", "target", "expected", "ideal", "gold", "label", "correct_answer", "answerKey", "answer_key",
                "reference", "reference_answer", "expected_output", "solution")
@@ -84,6 +84,17 @@ def mcnemar(only_a: int, only_b: int) -> float:
     if not n:
         return 1.0
     return min(1.0, 2 * math.fsum(math.exp(_log_choose(n, i) - n * math.log(2)) for i in range(k + 1)))
+
+
+def enough(p1: float, p2: float) -> int | None:
+    """How many rows each arm needs for a gap from p1 to p2 to be told from
+    luck four times in five, at the usual one in twenty (two-sided, two arms
+    that answered different items). None where there is no gap."""
+    if p1 == p2:
+        return None
+    mid = (p1 + p2) / 2
+    n = (1.959963984540054 * math.sqrt(2 * mid * (1 - mid)) + 0.8416212335729143 * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))) ** 2 / (p1 - p2) ** 2
+    return math.ceil(n - 1e-9)
 
 
 # ---- how they are said ------------------------------------------------------------

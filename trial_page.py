@@ -99,6 +99,19 @@ def _bare(res: dict) -> dict:
     return res
 
 
+def of_files(paths, stateful: bool) -> dict:
+    """The files of one evaluation, read together: which of them hold
+    results is worked out from what is in them."""
+    scored = [p for p in paths if _is_results(p)]
+    res = eval_lint.run([p for p in paths if p not in scored], stateful, results=scored[0] if scored else None)
+    for extra in scored[1:]:
+        more = eval_lint.run((), stateful, results=extra)
+        res["findings"] += more["findings"]
+        res["facts"] += more["facts"]
+        res["errors"] += more["errors"]
+    return res
+
+
 def check(q: dict) -> dict:
     """The page's question, answered by the checker."""
     stateful, reworded = bool(q.get("stateful")), ""
@@ -123,13 +136,7 @@ def check(q: dict) -> dict:
     else:
         folder, paths = desk.held(q.get("files"))
         try:
-            scored = [p for p in paths if _is_results(p)]
-            res = eval_lint.run([p for p in paths if p not in scored], stateful, results=scored[0] if scored else None)
-            for extra in scored[1:]:
-                more = eval_lint.run((), stateful, results=extra)
-                res["findings"] += more["findings"]
-                res["facts"] += more["facts"]
-                res["errors"] += more["errors"]
+            res = of_files(paths, stateful)
         finally:
             shutil.rmtree(folder, ignore_errors=True)
     return {**_bare(res), "reworded": reworded, "clean": eval_lint.what_clean_means(res)}

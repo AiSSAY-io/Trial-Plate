@@ -49,6 +49,7 @@ except Exception as e:                               # noqa: BLE001
     print("FAIL: the module under test is missing")
     sys.exit(1)
 import eval_lint as EL                     # noqa: E402
+import trial_connect                       # noqa: E402
 
 
 os.environ["AISSAY_DESK_NO_BROWSER"], os.environ["AISSAY_DESK_QUIET"] = "1", "0.5"      # --open: no browser, and it ends
@@ -86,7 +87,7 @@ check("  it names the three things it looks for",
       [w for w in ("did work it never", "differ in more than one thing", "decline was scored as a wrong answer")
        if w not in " ".join(out.split())], [])
 OPTIONS = ("--stateful", "--pair-by", "--arm", "--values", "--compare", "--results", "--expect", "--strict", "--json",
-           "--markdown", "--github", "--sarif", "--junit", "--gitlab", "--open", "--sample", "--version")
+           "--markdown", "--github", "--sarif", "--junit", "--gitlab", "--open", "--sample", "--mcp", "--version")
 check("  and every option it takes", [o for o in OPTIONS if o not in out], [])
 rc, out, err = cli("--no-such-option")
 check("an option it does not have exits 2, with the reason on stderr", (rc, out, "--no-such-option" in err), (2, "", True))
@@ -249,7 +250,10 @@ for _e in _examples:
               "results.jsonl": results, "results.json": next(p for p in (HERE / "tools", HERE / "products" / "trial-plate" / "tools")
                                                              if p.is_dir()) / "promptfoo" / "results.json", "tasks.csv": clean}
     _argv = [str(_files.get(x, x)) for x in _args]
-    _rc = cli(*_argv)[0]
+    if _args == ["--mcp"]:                                # it speaks until the program that started it closes its end, and here nobody says anything
+        _rc = trial_connect.C.speak(trial_connect.C.table("trial-plate"), trial_connect.TOOLS, VERSION, io.BytesIO(b""), io.BytesIO())
+    else:
+        _rc = cli(*_argv)[0]
     _parser_ok.append((_e.strip(), _rc in (0, 1)))
 check("  and every one of them runs: none is a usage error", [e for e, ok in _parser_ok if not ok], [])
 check("every option it takes is in its docstring, and it names no option it does not take",
@@ -260,7 +264,7 @@ check("it says in so many words that it reads and does nothing else",
        if w not in " ".join(DOC.split())], [])
 check("  and that is so of this file: it imports the standard library and its own folder, and nothing else",
       sorted(set(re.findall(r"^\s*(?:import|from)\s+([a-zA-Z_][\w.]*)", SRC, re.M))),
-      ["eval_lint", "importlib", "pathlib", "shutil", "sys", "textwrap", "trial_ci", "trial_page", "trial_sample"])
+      ["eval_lint", "importlib", "pathlib", "shutil", "sys", "textwrap", "trial_ci", "trial_connect", "trial_page", "trial_sample"])
 check("  it opens one file of its own, to read its version, and writes none",
       (len(re.findall(r"\bread_text\(", SRC)), re.findall(r"\bwrite_text\(|\bopen\(|\.write\(|\bunlink\(|\bmkdir\(", SRC)),
       (1, []))
