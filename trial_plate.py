@@ -28,7 +28,8 @@ It reads the evaluation's own files and looks for three things:
     python3 trial_plate.py bench.jsonl --json              # the whole result as data
     python3 trial_plate.py --open                          # a page to drop files on, in your browser
     python3 trial_plate.py --sample                        # a made-up evaluation, to see what it does
-    python3 trial_plate.py --mcp                           # for an assistant's own app to ask (trial_connect.py)
+    python3 trial_plate.py --add chatgpt                   # put it into an app you talk to, and ask there (tools_apps.py)
+    python3 trial_plate.py --mcp                           # what such an app starts (trial_connect.py)
 
 And it does the arithmetic on the scores (eval_facts.py): whether a gap
 between two arms could be luck, how wide the range round a small score is,
@@ -55,6 +56,13 @@ Options:
   --gitlab           print it as GitLab's Code Quality report
   --open             a page in your browser, served by this computer to itself (desk.py)
   --sample           read a small made-up evaluation instead of yours
+  --apps             which programs on this computer have an assistant that
+                     can ask Trial Plate, and which it was added to
+  --add PROGRAM      put Trial Plate into one: chatgpt, codex, claude,
+                     claude-code, gemini, copilot, grok, qwen, droid,
+                     opencode, kilo, cline, or other for what to tell any
+                     other program
+  --remove PROGRAM   take it out again
   --version          which Trial Plate this is
 
 It exits 0 when it found nothing it is sure of, 1 when it found something,
@@ -65,7 +73,10 @@ report. A Python file is parsed for its strings and never run. It keeps
 nothing (the sample, and a file dropped on the page, are held in a
 temporary folder while they are read), sends nothing, needs no account and
 no key, and uses only Python's standard library. Run as a command it does
-not leave Python's own bytecode cache behind either.
+not leave Python's own bytecode cache behind either. The one exception is
+yours to ask for: --add, or the button on the page that does the same, puts
+a copy of Trial Plate into the .aissay folder in your home folder and runs
+the other program's own command for adding a helper.
 
 WHAT A FINDING IS WORTH. It is something to read, not a verdict. The reader
 was run cold three times over public evaluations it had never seen, 21
@@ -139,6 +150,9 @@ def terminal_width(stream) -> int:
 
 
 MORE = (("--open", "a page in your browser to drop files on"),
+        ("--apps", "alone: which programs on this computer have an assistant that can ask Trial Plate, and which it was added to"),
+        ("--add", "alone, with the name of a program: put Trial Plate into it (chatgpt, codex, claude, claude-code, gemini and seven more)"),
+        ("--remove", "alone, with the name of a program: take it out again"),
         ("--mcp", "alone: speak MCP on standard input and output, for a program with an assistant in it"),
         ("--sample", "read a small made-up evaluation instead of yours"),
         ("--markdown", "print the result as Markdown, for a GitHub job's summary"),
@@ -167,6 +181,9 @@ def main(argv=None) -> int:
     if argv == ["--mcp"]:
         import trial_connect
         return trial_connect.serve()
+    if argv == ["--apps"] or len(argv) == 2 and argv[0] in ("--add", "--remove"):
+        import tools_apps
+        return tools_apps.typed("trial-plate", version(), argv[0][2:], *argv[1:])
     mine = {flag for flag, _ in MORE if flag in argv}
     rest = [a for a in argv if a not in mine]
     if "--open" in mine:

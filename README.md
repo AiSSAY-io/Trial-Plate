@@ -1,4 +1,4 @@
-# Trial Plate — 20.14.0
+# Trial Plate — 20.15.0
 
 An evaluation read for three ways of being wrong, before a model is asked.
 
@@ -37,7 +37,24 @@ the file twice, and what always guessing the same answer would score.
 
 **In the Claude app.** Download
 [Add Trial Plate to Claude](https://github.com/AiSSAY-io/Trial-Plate/raw/main/Add%20Trial%20Plate%20to%20Claude.mcpb),
-double-click it and press *Install*. Then ask, in any chat:
+double-click it and press *Install*.
+
+**In ChatGPT, Codex, Claude Code, Gemini CLI and seven more:**
+
+1. [Download Trial Plate](https://github.com/AiSSAY-io/Trial-Plate/archive/refs/heads/main.zip)
+   and unzip it (on Windows, right-click it and choose *Extract All*).
+2. Double-click **Start Trial Plate** (`.command` on a Mac, `.bat` on
+   Windows). A page opens in your browser.
+3. Press *Add to your assistant*, then *Add Trial Plate* beside your app.
+4. Quit that app and open it again.
+
+The first time you start it, a Mac says it could not check the file. Close that, open
+*System Settings*, *Privacy & Security*, scroll to *Security*, and press
+*Open Anyway*. On Windows press *More info*, then *Run anyway*.
+
+![Trial Plate's page: ChatGPT and Codex with Trial Plate added and what to ask there, and a button each for Claude, Claude Code and Gemini CLI](docs/add.png)
+
+Then ask, in any chat:
 
 > I got 71 out of 100 with the new prompt and 64 with the old one. Is it better?
 >
@@ -45,19 +62,13 @@ double-click it and press *Install*. Then ask, in any chat:
 >
 > Check the evaluation in this folder.
 
-[What Claude is told, and what it warns you of first](#in-the-claude-app).
+[What is added, and what your assistant is told](#asked-from-another-app).
 
-**Click.** [Download Trial Plate](https://github.com/AiSSAY-io/Trial-Plate/archive/refs/heads/main.zip),
-unzip it (on Windows, right-click it and choose *Extract All*), and
-double-click **Start Trial Plate** (`.command` on a Mac, `.bat` on Windows).
-A page opens in your browser. Drop your evaluation on it, or
-paste one prompt. *Show me an example* shows what it finds.
+**Or use the page by itself.** Drop your evaluation on the page that Start
+Trial Plate opens, or paste one prompt. *Show me an example* shows what it
+finds.
 
 ![Trial Plate's page: a prompt with a false premise marked in it, and the same prompt reworded](docs/trial-plate.png)
-
-The first time, a Mac says it could not check the file. Close that, open
-*System Settings*, *Privacy & Security*, scroll to *Security*, and press
-*Open Anyway*. On Windows press *More info*, then *Run anyway*.
 
 **One line**, with [uv](https://docs.astral.sh/uv/) or pipx:
 
@@ -81,8 +92,8 @@ prints what it takes: `--junit` for Jenkins, GitLab, CircleCI or Buildkite,
 `--gitlab` for GitLab's Code Quality, and `--sarif` for code scanning, Azure
 DevOps or an editor.
 
-**Inside your coding agent**, so that you can ask it to *run Trial Plate* on
-the evaluation it has just written:
+**As a plugin of your coding agent**, which teaches it when to *run Trial
+Plate* on the evaluation it has just written:
 
 | | |
 |---|---|
@@ -106,50 +117,69 @@ with the first five. It counts installs unless `DISABLE_TELEMETRY=1` is set.
 
 It needs Python 3.9 or newer and nothing else: no package, no account, no
 key. It reads the files you name. A Python file is parsed for its strings
-and never run. It keeps nothing and sends nothing.
+and never run. It sends nothing. It keeps nothing either, unless you add it
+to another app: that puts one copy of it in the `.aissay` folder in your home
+folder.
 
 If it finds something for you, a star helps the next person find it. If it is
 wrong, [say so](https://github.com/AiSSAY-io/Trial-Plate/issues/new/choose):
 that helps more.
 
-## In the Claude app
+## Asked from another app
 
-*Add Trial Plate to Claude* is an extension for Claude's app on a Mac or a
-Windows computer. Before it adds one, Claude warns you that it could reach
-anything on your computer, and that Anthropic has not checked who made it.
-Both are true of any extension: it is a small program. This one is the files
-of this folder. It reads what you name or paste, runs none of it, changes
-nothing and opens no connection.
-
-**What Claude is told.** Trial Plate sends nothing. But Claude reads its
-answers, and Claude is not on your computer, so what is in an answer goes
-there the way anything you type to Claude does: what it found, and the few
-lines of the prompt it was in. What looks like a password or a key is taken
-out first. That is a net, and a net has holes. Where an evaluation may not
-leave your computer, use the page or the command: those tell nobody.
+**What your assistant is told.** Trial Plate sends nothing. But your
+assistant reads its answers, and most assistants are not on your computer, so
+what is in an answer goes there the way anything you type to it does: what it
+found, and the few lines of the prompt it was in. What looks like a password
+or a key is taken out first. That is a net, and a net has holes. Where an
+evaluation may not leave your computer, use the page or the command: those
+tell nobody.
 
 **Two scores.** *Is 71 better than 64?* needs no file at all: how many were
 right, and out of how many. The answer says how often a gap that size turns
 up with no difference behind it, and how many questions would settle it.
 
 **A file on a Mac.** A Mac keeps apps out of Desktop, Documents and Downloads
-until you allow it. If Claude says a file there could not be opened, attach
-it in the chat, or ask Claude to open Trial Plate's page and drop it there.
+until you allow it. If your assistant says a file there could not be opened,
+attach it in the chat, or ask for Trial Plate's page and drop it there.
 
-**In another program that takes an MCP server**, such as ChatGPT's desktop
-app, Cursor, VS Code or LM Studio, give it this command, with
-[uv](https://docs.astral.sh/uv/) on the computer:
+**What the button does.** It puts a copy of Trial Plate in the `.aissay`
+folder in your home folder and runs the app's own command for adding a helper
+(an MCP server). Trial Plate does not open another app's settings. The folder
+you downloaded can go in the bin afterwards, and a newer Trial Plate, opened
+once, takes the old one's place. *Take it out* is beside each app it is in.
+OpenCode and Kilo Code have no command for that: the page names the file, and
+the part of it to delete. In a terminal, `python3 trial_plate.py --add
+chatgpt` does the same, `--remove` takes it out, and `--apps` says where it
+is.
+
+**In the Claude app** it is an extension, for a Mac or a Windows computer.
+Before it adds one, Claude warns you that it could reach anything on your
+computer, and that Anthropic has not checked who made it. Both are true of
+any extension: it is a small program. This one is the files of this folder.
+It reads what you name or paste, runs none of it, changes nothing and opens
+no connection.
+
+**In an app with no button**, such as Cursor, VS Code or LM Studio: *My app is
+not in this list* on the page says what to give it. With
+[uv](https://docs.astral.sh/uv/) on the computer, this does as well:
 
     uvx --from git+https://github.com/AiSSAY-io/Trial-Plate trial-plate --mcp
 
-Every suite here runs the extension the way Claude's app does, on Windows, a
-Mac and Linux. In those other programs we have not tried it yet, and would
-like to hear how it goes.
+**What was tried.** Codex, Claude Code, Gemini CLI, GitHub Copilot CLI, Grok
+Build, Qwen Code, Droid, OpenCode, Kilo Code and Cline, each run for real on
+Windows, a Mac and Linux with a stand-in for its model: Trial Plate is added
+by the button, asked from inside, answers, and is taken out again
+(`.github/lab`). ChatGPT's app has Codex in it and shares its setting, and we
+have not tried the app itself. We would like to hear how it goes, there and in
+the apps with no button.
 
 ## What is new
 
-31 December 2026, version 20.14:
+31 December 2026, version 20.15:
 
+- **In ChatGPT, Codex, Claude Code, Gemini CLI and seven more.** One button
+  for each, on Trial Plate's own page, and then you ask there.
 - **In the Claude app.** One file to double-click, and then you ask in a
   chat: about a prompt, a folder, or two scores.
 - **Is this gap real?** From four numbers, with how many questions would
@@ -406,6 +436,8 @@ itself.
 | `eval_tools.py` | evaluations as other tools write them: their results, and prompts in YAML and JavaScript. |
 | `honest_eval.py` | the reader: tell a refusal from a failure, and catch a false premise before it ships. |
 | `local_server.py` | a small server for one computer, that is there at once. |
+| `other_apps.py` | a helper of ours put into the other assistants on this computer. |
+| `tools_apps.py` | Tally and Trial Plate put into the other assistants on this computer. |
 | `tools_connect.py` | Tally and Trial Plate, asked from inside an assistant's own app. |
 | `trial_action.py` | what action.yml runs on a pull request. |
 | `trial_ci.py` | the same result, for a pull request. |
@@ -419,6 +451,8 @@ itself.
 | `test_eval_lint.py` | the suite: the checker held to what it says, and to what real evaluations say. |
 | `test_eval_tools.py` | Trial Plate and other people's tools: what they write read right, and what it finds in the form they take. |
 | `test_honest_eval.py` | the suite: the reader held to what it says. Standard library only. |
+| `test_other_apps.py` | a helper of ours put into another assistant on this computer. |
+| `test_tools_apps.py` | Tally, or Trial Plate, put into another assistant on this computer. |
 | `test_tools_connector.py` | the file that adds Tally, or Trial Plate, to Claude. |
 | `test_trial_connect.py` | what an assistant is told when it asks Trial Plate. |
 | `test_trial_plate.py` | the suite: the command, as a stranger meets it. |
@@ -430,6 +464,7 @@ itself.
 | `action.yml`, `.pre-commit-hooks.yaml` | Trial Plate on a pull request, and before a commit |
 | `.claude-plugin/`, `skills/`, `integrations/`, `package.json`, `gemini-extension.json` | Trial Plate as a plugin, as each coding agent takes it |
 | `tools/` | what five evaluation tools wrote when each was run |
+| `.github/lab/` | Trial Plate added to each of ten programs, and asked from inside it, with a stand-in for the model |
 | `pyproject.toml` | Trial Plate as a package, for `uvx` and `pipx` |
 | `NOTICES.md` | whose words the suite quotes, and under which licences |
 | `DEVIATIONS.md` | the entries of AiSSAY's deviation log that these files cite by number (D215): what was believed, what was true, what changed |

@@ -1,0 +1,39 @@
+# Each program Trial Plate can be put into by its button, run for real against a stand-in model (.github/lab). No account and no key is used, and there is none here to use.
+name: programs
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "53 5 * * 1"
+  push:
+    branches: [candidate]
+permissions:
+  contents: read
+concurrency:
+  group: programs-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  program:
+    name: ${{ matrix.program }} on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        program: [claude-code, codex, gemini, copilot, grok, qwen, droid, opencode, kilo, cline]
+        os: ${{ fromJSON(github.event_name == 'schedule' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      AGENT_LAB: ${{ github.workspace }}/../lab
+      LATEST: ${{ github.event_name == 'schedule' && '--latest' || '' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - uses: actions/setup-node@v6
+        with: {node-version: "24"}
+      - name: Install it
+        run: python .github/lab/ask.py install ${{ matrix.program }} $LATEST
+      - name: Trial Plate added by its button, asked from inside the program, and taken out again
+        run: python .github/lab/ask.py ${{ matrix.program }}

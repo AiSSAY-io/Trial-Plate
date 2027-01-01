@@ -4,6 +4,12 @@
   "title": "Trial Plate"
  },
  "worker": "trial_connect.py",
+ "command": "trial_plate.py",
+ "page": {
+  "say": "I got 71 out of 100 with this prompt and 64 with the old one. Is it better?",
+  "ask": "Use Trial Plate: I got 71 of 100 right with one prompt and 64 of 100 with the other. Is that a real difference?",
+  "reads": "what it found, and the lines of the prompt it was in"
+ },
  "about": {
   "description": "Ask Claude whether a test of an AI model can be believed. Trial Plate checks the test before you trust the score.",
   "long_description": "You got 71 out of 100 with the new prompt and 64 with the old one. Is it better? Trial Plate does the arithmetic: a gap that size turns up about one time in three with no difference at all.\n\nWith this added, ask Claude things like \"is this gap real?\", \"is anything wrong with this prompt?\", \"do these two prompts differ in only one thing?\" or \"check the evaluation in this folder\". It finds prompts that tell a model something untrue, comparisons that change more than one thing, and refusals scored as wrong answers.\n\nIt needs Python 3.9 or newer, which is free. If this computer has none, Claude will say so and tell you how to get it.\n\nTrial Plate changes nothing, runs nothing it reads, and opens no connection to anything. It reads what you name or paste. What it answers goes to Claude, the way anything you type to Claude does: what it found, and the few lines of the prompt it was in. What looks like a password or a key is taken out first.",

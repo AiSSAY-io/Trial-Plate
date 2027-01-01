@@ -1,6 +1,6 @@
 {
   "product": "trial-plate",
-  "version": "20.14.0",
+  "version": "20.15.0",
   "entry": "trial_plate.py",
   "modules": [
     "desk",
@@ -9,6 +9,8 @@
     "eval_tools",
     "honest_eval",
     "local_server",
+    "other_apps",
+    "tools_apps",
     "tools_connect",
     "trial_action",
     "trial_ci",
@@ -24,6 +26,8 @@
     "test_eval_lint.py",
     "test_eval_tools.py",
     "test_honest_eval.py",
+    "test_other_apps.py",
+    "test_tools_apps.py",
     "test_tools_connector.py",
     "test_trial_connect.py",
     "test_trial_plate.py",
@@ -44,6 +48,7 @@
     ".gitattributes",
     ".github/ISSUE_TEMPLATE/it-was-wrong.yml",
     ".github/workflows/again.yml",
+    ".github/workflows/programs.yml",
     ".github/workflows/tests.yml",
     ".github/workflows/tools.yml",
     ".pre-commit-hooks.yaml",
@@ -51,6 +56,7 @@
     "Start Trial Plate.command",
     "action.yml",
     "connect.json",
+    "docs/add.png",
     "docs/icon-512.png",
     "docs/trial-plate.gif",
     "docs/trial-plate.png",
@@ -76,6 +82,9 @@
     "tools/promptfoo/promptfooconfig.yaml",
     "tools/promptfoo/results.json",
     "tools/run.py",
+    ".github/lab/ask.py",
+    ".github/lab/lab.py",
+    ".github/lab/stand_in.py",
     "Add Trial Plate to Claude.mcpb"
   ],
   "deviations_cited": [
@@ -90,13 +99,17 @@
     "D227",
     "D228",
     "D234",
-    "D238"
+    "D238",
+    "D250",
+    "D251"
   ],
   "full_only": {
     "test_agents.py": "it is about the records Tally reads, the other tool, and asks Tally from a chat through the file the two share; Trial Plate's own is test_trial_connect.py, which is here",
     "test_analysis.py": "it checks AiSSAY's own analysis of agent runs, which uses the reader to tell a decline from a wrong answer; that analysis is not part of Trial Plate",
+    "test_cupel_apps.py": "it is about Cupel, which is put into the same programs by the same file, and it needs Cupel; what the two share is test_other_apps.py, which is here",
     "test_study_gate.py": "it holds AiSSAY's own study to the checker, prompt by prompt, and so it needs the study's files, which are not part of Trial Plate",
     "test_tally_connect.py": "it is about what an assistant can ask of Tally, the other tool, which speaks to an assistant's app through the same file; Trial Plate's own is test_trial_connect.py, which is here",
+    "test_tools_browser.py": "it presses the buttons of both tools' pages in a real browser, and so it needs Playwright and the other tool; what the page asks for is in test_tools_apps.py, which is here",
     "test_tools_release.py": "it is the suite of the builder that makes this folder: it builds the folder and runs the command from inside it, so it cannot be one of the files in it",
     "test_welfare_desk.py": "it checks the welfare layer's own page, which is served by the same small local server as Trial Plate's; that page and the layer under it are not part of Trial Plate",
     "test_work_claims.py": "it is about Tally, the other tool that unpacks these logs, and needs AiSSAY's own store; the unpacking is checked by test_zstd_min.py, which is here"

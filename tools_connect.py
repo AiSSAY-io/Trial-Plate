@@ -50,13 +50,17 @@ class Mistake(Exception):
     """The call was wrong, in words that say how to send it right."""
 
 
-def table(key: str) -> dict:
-    """The product's table: beside this file; under products/ in the tree it
-    is made in; and where a package puts it when it was installed as one."""
+def table_path(key: str) -> pathlib.Path:
+    """Where the product's table is: beside this file; under products/ in the
+    tree it is made in; or where a package puts it when it is installed."""
     for p in (HERE / TABLE_FILE, HERE / "products" / key / TABLE_FILE, pathlib.Path(sys.prefix) / "share" / f"aissay-{key}" / TABLE_FILE):
         if p.is_file():
-            return json.loads(p.read_text(encoding="utf-8"))
+            return p
     raise FileNotFoundError(f"{TABLE_FILE} is not beside {pathlib.Path(__file__).name}")
+
+
+def table(key: str) -> dict:
+    return json.loads(table_path(key).read_text(encoding="utf-8"))
 
 
 # ---- what may be a secret ----------------------------------------------------------

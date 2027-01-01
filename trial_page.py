@@ -19,7 +19,7 @@ import desk
 import eval_lint
 
 BODY = """
-<main><h1>Test the test, before you ask a model.</h1>
+<main>@ADDING@<h1>Test the test, before you ask a model.</h1>
 <p class="lede">Drop in the files of an evaluation: its prompts, its items, its results. Trial Plate reads them for three ways of being wrong, and does the arithmetic on the scores.</p>
 <div class="drop" id="drop"><input type="file" id="file" multiple><p>Drop evaluation files here, or <label for="file">choose them</label>.</p>
 <p class="meta">.jsonl, .json, .csv, .py, or a text file with one prompt. Nothing in them is run.</p></div>
@@ -155,5 +155,10 @@ def compare(q: dict) -> dict:
 
 def make(version: str, start: dict) -> desk.Desk:
     import json
-    return desk.Desk("Trial Plate", version, BODY, "const START=" + json.dumps(start) + ";" + SCRIPT,
-                     {"check": check, "compare": compare}, FOOT, STYLE)
+
+    import tools_apps
+    import tools_connect
+    T = tools_connect.table("trial-plate")
+    tools_apps.freshen(T, version)
+    return desk.Desk("Trial Plate", version, BODY.replace("@ADDING@", tools_apps.panel(T)), "const START=" + json.dumps(start) + ";" + SCRIPT + tools_apps.script(T),
+                     {"check": check, "compare": compare, **tools_apps.doors(T, version)}, FOOT, STYLE + tools_apps.STYLE, tools_apps.BUTTON)
