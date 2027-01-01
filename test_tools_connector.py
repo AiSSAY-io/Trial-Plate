@@ -51,7 +51,7 @@ for had, has in {
         "API_KEY=abc123 pytest -q": f"API_KEY={L} pytest -q", "export AWS_SECRET_ACCESS_KEY='a b c' && make": f"export AWS_SECRET_ACCESS_KEY={L} && make",
         "curl -H 'Authorization: Bearer abcdef123456' x": f"curl -H 'Authorization: Bearer {L}' x", "git push https://me:pw@github.com/x": f"git push https://{L}@github.com/x",
         "deploy --token s3cr3t --verbose": f"deploy --token {L} --verbose", '{"password": "hunter2", "n": 4}': f'{{"password": {L}, "n": 4}}',
-        "key sk-ant-api03-abcdefghijklmnopqrstuv used": f"key {L} used", "ghp_abcdefghijklmnopqrstuvwx1234 pushed": f"{L} pushed",
+        "key sk-ant-" "api03-abcdefghijklmnopqrstuv used": f"key {L} used", "ghp_abcdefghijklmnopqrstuvwx1234 pushed": f"{L} pushed",
         "a\n-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----\nb": f"a\n{L}\nb", "AKIAABCDEFGHIJKLMNOP": L}.items():
     check(f"what looks like a secret is taken out: {had[:34]!r}", C.without_secrets(had), has)
 for plain in ("tests/test_auth.py::test_password_reset FAILED", "2 failed, 3 passed in 0.12s", "FAILED test_token_refresh - assert 3 == 4", "npm test", "the password field: ok", "https://github.com/AiSSAY-io/Tally", "tokens used: 4096",

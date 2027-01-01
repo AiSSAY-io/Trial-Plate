@@ -1,6 +1,6 @@
 {
   "product": "trial-plate",
-  "version": "20.15.0",
+  "version": "20.16.0",
   "entry": "trial_plate.py",
   "modules": [
     "desk",

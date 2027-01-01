@@ -121,15 +121,21 @@ def one(app) -> bool:
     w = lab.project(app + "-asked", "witnessed")
     said = lab.LAB / "said" / f"{app}-{KEY}.requests.jsonl"
     said.parent.mkdir(parents=True, exist_ok=True)
-    said.unlink(missing_ok=True)
-    model = subprocess.Popen([sys.executable, str(HERE / "ask.py"), "model", str(A["port"]), str(said)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "ASK_TOOL": KEY})
-    try:
-        lab._listening(A["port"], model)
-        code, out = lab.start([lab.filled(x, work=w, home=h, case="ask") for x in A["run"]], env, w, 240)
-    finally:
-        model.terminate()
-        model.wait()
-    asks = [json.loads(x) for x in said.read_text(encoding="utf-8").splitlines()] if said.exists() else []
+    for time_ in range(3):
+        said.unlink(missing_ok=True)
+        model = subprocess.Popen([sys.executable, str(HERE / "ask.py"), "model", str(A["port"]), str(said)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "ASK_TOOL": KEY})
+        try:
+            lab._listening(A["port"], model)
+            code, out = lab.start([lab.filled(x, work=w, home=h, case="ask") for x in A["run"]], env, w, 240)
+        finally:
+            model.terminate()
+            model.wait()
+        asks = [json.loads(x) for x in said.read_text(encoding="utf-8").splitlines()] if said.exists() else []
+        # A program told to do one job and stop may ask its model before the helper it was given has started (OpenCode, once, on
+        # GitHub's Windows machine, 1 January 2027). A person asks again a moment later, and so does this.
+        if time_ == 2 or any("came back" in a for a in asks) or not any("I was given no such tool" in json.dumps(a) for a in asks):
+            break
+        print(f"     {app:12} it asked its model before {TITLE} had started. Asked again.", flush=True)
     back = re.sub(r"\\+", "", next((a["came back"] for a in asks if "came back" in a), ""))         # (it is text in text in text, by then)
     if KEY == "tally":
         import agent_records

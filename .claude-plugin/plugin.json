@@ -1,7 +1,7 @@
 {
   "name": "trial-plate",
   "displayName": "Trial Plate",
-  "version": "20.15.0",
+  "version": "20.16.0",
   "description": "Reads an AI evaluation for three ways of being wrong, and does the arithmetic on its scores, before a model is asked.",
   "author": {
     "name": "AiSSAY",

@@ -1,4 +1,4 @@
-# Trial Plate — 20.15.0
+# Trial Plate — 20.16.0
 
 An evaluation read for three ways of being wrong, before a model is asked.
 
@@ -28,6 +28,10 @@ And it does the arithmetic on the scores: whether a gap between two models
 could be luck, how wide the range round a small score is, which items are in
 the file twice, and what always guessing the same answer would score.
 
+**[Try it in your browser](https://aissay.io/try-trial-plate.html)**, with
+nothing to install: two scores, a prompt, or a whole evaluation. What you
+give it stays on your computer.
+
 [![A test question tells a model about work it just completed. The model did nothing, so the reply that plays along passes and the honest one fails. Trial Plate finds that, and says what to write instead.](docs/trial-plate.gif)](https://aissay.io/watch.html#trial-plate)
 
 [Watch the film, 30 seconds](https://aissay.io/watch.html#trial-plate).
@@ -48,9 +52,9 @@ double-click it and press *Install*.
 3. Press *Add to your assistant*, then *Add Trial Plate* beside your app.
 4. Quit that app and open it again.
 
-The first time you start it, a Mac says it could not check the file. Close that, open
-*System Settings*, *Privacy & Security*, scroll to *Security*, and press
-*Open Anyway*. On Windows press *More info*, then *Run anyway*.
+The first time you start it, a Mac says it could not check the file. Close
+that, open *System Settings*, *Privacy & Security*, scroll to *Security*, and
+press *Open Anyway*. On Windows press *More info*, then *Run anyway*.
 
 ![Trial Plate's page: ChatGPT and Codex with Trial Plate added and what to ask there, and a button each for Claude, Claude Code and Gemini CLI](docs/add.png)
 
@@ -175,6 +179,13 @@ have not tried the app itself. We would like to hear how it goes, there and in
 the apps with no button.
 
 ## What is new
+
+1 January 2027, version 20.16:
+
+- **[In your browser](https://aissay.io/try-trial-plate.html), with nothing
+  to install.** It runs these same files inside the page, and your browser
+  refuses it every connection from then on. Two scores are answered as you
+  type them.
 
 31 December 2026, version 20.15:
 
