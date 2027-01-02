@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aissay-trial-plate"
-version = "20.16.0"
+version = "20.17.0"
 description = "An AI evaluation read for three ways of being wrong, before a model is asked."
 readme = "README.md"
 requires-python = ">=3.9"
