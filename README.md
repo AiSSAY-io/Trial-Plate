@@ -1,4 +1,4 @@
-# Trial Plate — 20.16.0
+# Trial Plate — 20.17.0
 
 An evaluation read for three ways of being wrong, before a model is asked.
 
@@ -180,7 +180,13 @@ the apps with no button.
 
 ## What is new
 
-1 January 2027, version 20.16:
+1 January 2027, version 20.17:
+
+- **Is there a newer one?** is at the foot of Trial Plate's page. It opens
+  [a page that says so](https://aissay.io/new.html), and how to change to it.
+  Trial Plate itself asks nobody.
+
+The same day, version 20.16:
 
 - **[In your browser](https://aissay.io/try-trial-plate.html), with nothing
   to install.** It runs these same files inside the page, and your browser
@@ -483,7 +489,7 @@ itself.
 
 The suites are `test_eval_lint.py` (215 checks), `test_eval_tools.py`
 (378 checks), `test_trial_plate.py` (56 checks), `test_eval_facts.py`
-(101 checks), `test_desk.py` (38 checks), `test_zstd_min.py`
+(101 checks), `test_desk.py` (41 checks), `test_zstd_min.py`
 (95 checks) and `test_honest_eval.py`. They take under a minute.
 
     python3 run_trial_plate_tests.py
